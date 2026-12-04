@@ -31,12 +31,16 @@ dj note <from> <to> "text" [--rating 1-5] [--delete]    transition note, shown i
 dj notes [<track>]                list transition notes
 dj energy <track> [1-5|0]         show or set a track's energy (Set Planner)
 dj sets [<name>] [--from-playlist <playlist>] [--out set.txt]   list, create or print saved sets
+dj report <playlist> [--out report.txt]          summary, BPM curve, key order, most played
+dj tracklist <playlist> [--bars 32] [--format "00:00 Artist - Title"] [--out tracklist.txt]
+dj loudness <file.wav> [--out result.txt]        LUFS, loudness range, true peak, clipping, jumps
 dj config                         print an example dj.toml
 ```
 
 Start options of the app: `kovar --page finder --track "Kaltfront"`, `--page planner --set "Club Night"`,
-`--page sorter --playlist "Techno Warmup"`, `--page bridge --from 4 --to 24`
-(page keys as in `design-reference/DESIGN.md`).
+`--page sorter --playlist "Techno Warmup"`, `--page bridge --from 4 --to 24`,
+`--page report --playlist "Club Night"`, `--wav C:\path\to\recording.wav` (opens the Loudness Check)
+(page keys as in `design-reference/DESIGN.md`). WAV files dropped onto the window go to the Loudness Check.
 
 ## Development
 

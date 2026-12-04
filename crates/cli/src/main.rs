@@ -10,7 +10,9 @@ use clap::{Parser, Subcommand};
 use dj_core::Workspace;
 use dj_core::check::{CheckOptions, IssueKind};
 use dj_core::config::Config;
-use dj_core::{Library, Track, bridge, finder, planner, prep, sorter, summary};
+use dj_core::{
+    Library, Track, bridge, finder, loudness, planner, prep, report, sorter, summary, tracklist,
+};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Parser)]
@@ -179,6 +181,36 @@ enum Command {
         #[arg(long, value_name = "PLAYLIST", requires = "name")]
         from_playlist: Option<String>,
     },
+    /// Set Report: summary, BPM curve, key order and most played tracks of a playlist.
+    Report {
+        /// Playlist name or full path.
+        playlist: String,
+        /// Also save the report as a text file.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
+    /// Tracklist with timestamps for a playlist ("00:00 Artist - Title").
+    Tracklist {
+        /// Playlist name or full path.
+        playlist: String,
+        /// Mix length per transition in bars (default from dj.toml, or 32).
+        #[arg(long, value_name = "N")]
+        bars: Option<u32>,
+        /// Line format: 00:00 (or 00:00:00) for the time, Artist, Title.
+        #[arg(long, value_name = "FORMAT")]
+        format: Option<String>,
+        /// Also save the tracklist as a text file.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
+    /// Loudness Check of a WAV recording: LUFS, loudness range, true peak, clipping, jumps.
+    Loudness {
+        /// WAV file, for example a rekordbox recording.
+        file: PathBuf,
+        /// Also save the result as a text file.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
     /// Print an example config (dj.toml) with every default value.
     Config,
 }
@@ -210,7 +242,10 @@ fn run(cli: Cli) -> Result<()> {
     }
     ws.xml_override = cli.xml;
 
-    if !matches!(cli.command, Command::Config | Command::Backup { .. }) {
+    if !matches!(
+        cli.command,
+        Command::Config | Command::Backup { .. } | Command::Loudness { .. }
+    ) {
         warn_if_backup_due(&ws);
     }
     match cli.command {
@@ -299,6 +334,14 @@ fn run(cli: Cli) -> Result<()> {
             out,
             from_playlist,
         } => cmd_sets(&ws, name.as_deref(), out, from_playlist.as_deref()),
+        Command::Report { playlist, out } => cmd_report(&ws, &playlist, out),
+        Command::Tracklist {
+            playlist,
+            bars,
+            format,
+            out,
+        } => cmd_tracklist(&ws, &playlist, bars, format, out),
+        Command::Loudness { file, out } => cmd_loudness(&ws, &file, out),
         Command::Config => {
             println!("# dj.toml: every value is optional.");
             print!("{}", Config::example_toml());
@@ -664,6 +707,76 @@ fn cmd_sets(
     let (_, lib) = ws.load_library()?;
     let plan = planner::plan(&lib, &items, &db.energies()?, &ws.config()?.planner);
     let text = planner::export_text(&info.name, &plan);
+    print!("{text}");
+    if let Some(path) = out {
+        write_text(&path, &text)?;
+    }
+    Ok(())
+}
+
+fn cmd_report(ws: &Workspace, playlist: &str, out: Option<PathBuf>) -> Result<()> {
+    let (_, lib) = ws.load_library()?;
+    let pl = find_playlist(&lib, playlist)?;
+    let tracks: Vec<&Track> = lib.playlist_tracks(pl).collect();
+    if tracks.is_empty() {
+        bail!("\"{}\" has no tracks.", pl.full_path());
+    }
+    let r = report::report(&pl.full_path(), &tracks, &ws.db()?.energies()?);
+    let text = report::export_text(&r);
+    print!("{text}");
+    if let Some(path) = out {
+        write_text(&path, &text)?;
+    }
+    Ok(())
+}
+
+fn cmd_tracklist(
+    ws: &Workspace,
+    playlist: &str,
+    bars: Option<u32>,
+    format: Option<String>,
+    out: Option<PathBuf>,
+) -> Result<()> {
+    let cfg = ws.config()?.tracklist;
+    let bars = bars.unwrap_or(cfg.transition_bars);
+    if bars > tracklist::MAX_BARS {
+        bail!("--bars must be {} or less", tracklist::MAX_BARS);
+    }
+    let template = tracklist::Template::parse(format.as_deref().unwrap_or(&cfg.format))?;
+    let (_, lib) = ws.load_library()?;
+    let pl = find_playlist(&lib, playlist)?;
+    let tracks: Vec<&Track> = lib.playlist_tracks(pl).collect();
+    if tracks.is_empty() {
+        bail!("\"{}\" has no tracks.", pl.full_path());
+    }
+    let tl = tracklist::build(&tracks, bars, &template);
+    let text = tl.text();
+    print!("{text}");
+    eprintln!();
+    eprintln!("{} · {bars} bars per transition", tl.headline());
+    for w in &tl.warnings {
+        eprintln!("Note: {w}");
+    }
+    if let Some(path) = out {
+        write_text(&path, &text)?;
+    }
+    Ok(())
+}
+
+fn cmd_loudness(ws: &Workspace, file: &Path, out: Option<PathBuf>) -> Result<()> {
+    let cfg = ws.config()?.loudness;
+    let start = std::time::Instant::now();
+    eprintln!("Measuring {} …", file.display());
+    let mut next = 0.25;
+    let r = loudness::analyze(file, &cfg, &mut |p| {
+        if p >= next {
+            eprintln!("  {:.0} %", p * 100.0);
+            next += 0.25;
+        }
+    })?;
+    eprintln!("Done in {:.1} s.", start.elapsed().as_secs_f64());
+    eprintln!();
+    let text = r.text();
     print!("{text}");
     if let Some(path) = out {
         write_text(&path, &text)?;

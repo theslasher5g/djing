@@ -1,6 +1,8 @@
 //! Application state, background loading, navigation and the page shell.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 
 use std::collections::HashMap;
@@ -195,6 +197,8 @@ pub struct StartOptions {
     /// Start and end track of the Bridge Builder.
     pub from: Option<String>,
     pub to: Option<String>,
+    /// WAV file to measure on the Loudness Check page.
+    pub wav: Option<PathBuf>,
 }
 
 /// Everything computed from the current export.
@@ -266,6 +270,10 @@ pub enum Action {
     },
     /// Append one track to the Set Planner.
     AddToSet(String),
+    /// Pick a WAV file for the Loudness Check.
+    ChooseWav,
+    /// Measure a WAV file (runs in the background).
+    AnalyzeWav(PathBuf),
     /// Save text through a file dialog.
     ExportText {
         title: String,
@@ -296,6 +304,9 @@ pub struct ViewState {
     pub planner: pages::planner::PlannerView,
     pub sorter: pages::sorter::SorterView,
     pub bridge: pages::bridge::BridgeView,
+    pub report: pages::report::ReportView,
+    pub tracklist: pages::tracklist::TracklistView,
+    pub loudness: pages::loudness::LoudnessView,
 }
 
 impl Default for ViewState {
@@ -313,6 +324,9 @@ impl Default for ViewState {
             planner: Default::default(),
             sorter: Default::default(),
             bridge: Default::default(),
+            report: Default::default(),
+            tracklist: Default::default(),
+            loudness: Default::default(),
         }
     }
 }
@@ -332,6 +346,8 @@ pub struct Shared<'a> {
     pub user: &'a UserData,
     /// Changes whenever the collection or your data changes (for caches in pages).
     pub generation: u64,
+    /// WAV file being measured and the share done.
+    pub wav_job: Option<(&'a std::path::Path, f32)>,
 }
 
 enum Job {
@@ -342,6 +358,14 @@ enum Job {
 struct JobOutput {
     result: Result<Loaded, String>,
     imported: bool,
+}
+
+/// A Loudness Check running on a worker thread.
+struct WavJob {
+    path: PathBuf,
+    rx: Receiver<Result<dj_core::loudness::LoudnessReport, String>>,
+    /// Share done in thousandths.
+    progress: Arc<AtomicU32>,
 }
 
 pub struct KovarApp {
@@ -360,6 +384,7 @@ pub struct KovarApp {
     generation: u64,
     /// Start options that need the collection; applied once it is loaded.
     pending: Option<StartOptions>,
+    wav_job: Option<WavJob>,
 }
 
 impl KovarApp {
@@ -381,6 +406,7 @@ impl KovarApp {
             user: UserData::default(),
             generation: 0,
             pending: None,
+            wav_job: None,
         };
         match app.ws.db() {
             Ok(db) => {
@@ -468,6 +494,71 @@ impl KovarApp {
         }
     }
 
+    fn start_wav_job(&mut self, path: PathBuf) {
+        if self.wav_job.is_some() {
+            return;
+        }
+        let cfg = match self.ws.config() {
+            Ok(c) => c.loudness,
+            Err(e) => {
+                self.view.loudness.error = Some(e.to_string());
+                return;
+            }
+        };
+        let (tx, rx) = channel();
+        let progress = Arc::new(AtomicU32::new(0));
+        let shared = Arc::clone(&progress);
+        let ctx = self.ctx.clone();
+        let p = path.clone();
+        std::thread::spawn(move || {
+            let mut last = 0;
+            let result = dj_core::loudness::analyze(&p, &cfg, &mut |f| {
+                let permille = (f * 1000.0) as u32;
+                shared.store(permille, Ordering::Relaxed);
+                if permille >= last + 10 {
+                    last = permille;
+                    ctx.request_repaint();
+                }
+            })
+            .map_err(|e| e.to_string());
+            // The receiver may be gone if the window closed; nothing to do then.
+            let _ = tx.send(result);
+            ctx.request_repaint();
+        });
+        self.view.loudness.error = None;
+        self.wav_job = Some(WavJob { path, rx, progress });
+    }
+
+    fn poll_wav_job(&mut self) {
+        let done = self.wav_job.as_ref().and_then(|j| j.rx.try_recv().ok());
+        if let Some(result) = done {
+            self.finish_wav_job(result);
+        }
+    }
+
+    fn finish_wav_job(&mut self, result: Result<dj_core::loudness::LoudnessReport, String>) {
+        self.wav_job = None;
+        let view = &mut self.view.loudness;
+        match result {
+            Ok(r) => {
+                view.result = Some(r);
+                view.error = None;
+                view.show_all_events = false;
+            }
+            Err(e) => view.error = Some(e),
+        }
+    }
+
+    /// Blocks until the running Loudness Check is done (used by tests).
+    #[cfg(test)]
+    pub fn wait_for_wav(&mut self) {
+        if let Some(job) = self.wav_job.as_ref()
+            && let Ok(result) = job.rx.recv()
+        {
+            self.finish_wav_job(result);
+        }
+    }
+
     fn finish_job(&mut self, out: JobOutput) {
         match out.result {
             Ok(loaded) => {
@@ -481,6 +572,7 @@ impl KovarApp {
                 }
                 self.view.finder.tolerance = loaded.config.finder.tolerance_pct.clamp(1.0, 10.0);
                 self.view.finder.half_double = loaded.config.finder.half_double;
+                self.view.tracklist.defaults(&loaded.config.tracklist);
                 self.data = Some(loaded);
             }
             Err(e) => self.flash = Some(Flash::Error(e)),
@@ -509,6 +601,10 @@ impl KovarApp {
                     self.flash = Some(Flash::Error(format!("No saved set \"{name}\".")));
                 }
             }
+        }
+        if let Some(wav) = &start.wav {
+            self.page = start.page.unwrap_or(Page::Loudness);
+            self.start_wav_job(wav.clone());
         }
         self.pending = Some(start);
         if self.data.is_some() {
@@ -544,6 +640,11 @@ impl KovarApp {
         if let Some(name) = &start.playlist {
             match lib.playlist(name) {
                 Some(p) => {
+                    self.view.report.choose(p.full_path());
+                    let tracklist = &mut self.view.tracklist;
+                    tracklist.playlist = Some(p.full_path());
+                    tracklist.defaults(&data.config.tracklist);
+                    tracklist.generate(lib);
                     let pool: Vec<&dj_core::Track> = lib.playlist_tracks(p).collect();
                     let sorter = &mut self.view.sorter;
                     sorter.choose(p.full_path(), &pool);
@@ -562,6 +663,7 @@ impl KovarApp {
     /// Draws one frame. Separate from [`eframe::App::ui`] so tests can run it headless.
     pub fn draw(&mut self, ui: &mut Ui) {
         self.poll_job();
+        self.poll_wav_job();
 
         // Files dropped anywhere on the window are imported.
         let (dropped, hovering) = ui.ctx().input(|i| {
@@ -572,7 +674,14 @@ impl KovarApp {
         });
         let mut actions = Vec::new();
         if let Some(path) = dropped {
-            actions.push(Action::Import(path));
+            let is_wav = path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("wav") || e.eq_ignore_ascii_case("wave"));
+            actions.push(if is_wav {
+                Action::AnalyzeWav(path)
+            } else {
+                Action::Import(path)
+            });
         }
 
         let shared = Shared {
@@ -585,6 +694,12 @@ impl KovarApp {
             files_hovered: hovering,
             user: &self.user,
             generation: self.generation,
+            wav_job: self.wav_job.as_ref().map(|j| {
+                (
+                    j.path.as_path(),
+                    j.progress.load(Ordering::Relaxed) as f32 / 1000.0,
+                )
+            }),
         };
         let page = self.page;
         let flash = self.flash.clone();
@@ -625,7 +740,7 @@ impl KovarApp {
                             .show(ui, |ui| {
                                 ui.set_min_width(ui.available_width());
                                 ui.spacing_mut().item_spacing.y = 28.0;
-                                page_header(ui, page, &shared, &mut actions);
+                                page_header(ui, page, &shared, view, &mut actions);
                                 if let Some(f) = &flash {
                                     flash_banner(ui, f, &mut actions);
                                 }
@@ -667,6 +782,24 @@ impl KovarApp {
                                         ui,
                                         &shared,
                                         &mut view.bridge,
+                                        &mut actions,
+                                    ),
+                                    Page::Report => pages::report::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.report,
+                                        &mut actions,
+                                    ),
+                                    Page::Tracklist => pages::tracklist::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.tracklist,
+                                        &mut actions,
+                                    ),
+                                    Page::Loudness => pages::loudness::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.loudness,
                                         &mut actions,
                                     ),
                                     other => pages::placeholder::show(ui, other),
@@ -816,6 +949,20 @@ impl KovarApp {
                         self.view.planner.items.len()
                     )));
                 }
+            }
+            Action::ChooseWav => {
+                let picked = rfd::FileDialog::new()
+                    .set_title("Choose a WAV recording")
+                    .add_filter("WAV audio", &["wav", "wave"])
+                    .add_filter("All files", &["*"])
+                    .pick_file();
+                if let Some(p) = picked {
+                    self.apply(Action::AnalyzeWav(p));
+                }
+            }
+            Action::AnalyzeWav(p) => {
+                self.page = Page::Loudness;
+                self.start_wav_job(p);
             }
             Action::ExportText {
                 title,
@@ -1049,7 +1196,13 @@ fn nav_item(ui: &mut Ui, label: &str, active: bool, accent: Color32) -> egui::Re
     resp
 }
 
-fn page_header(ui: &mut Ui, page: Page, shared: &Shared<'_>, actions: &mut Vec<Action>) {
+fn page_header(
+    ui: &mut Ui,
+    page: Page,
+    shared: &Shared<'_>,
+    view: &mut ViewState,
+    actions: &mut Vec<Action>,
+) {
     ui.horizontal_wrapped(|ui| {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
@@ -1076,6 +1229,16 @@ fn page_header(ui: &mut Ui, page: Page, shared: &Shared<'_>, actions: &mut Vec<A
                 && widgets::primary_button(ui, shared.accent, "Save set").clicked()
             {
                 actions.push(Action::SaveSet);
+            }
+            if page == Page::Report {
+                pages::report::header(ui, shared, &mut view.report, actions);
+            }
+            if page == Page::Loudness
+                && shared.wav_job.is_none()
+                && (view.loudness.result.is_some() || view.loudness.error.is_some())
+                && widgets::secondary_button(ui, shared.accent, "Choose WAV file").clicked()
+            {
+                actions.push(Action::ChooseWav);
             }
         });
     });
@@ -1491,5 +1654,126 @@ mod tests {
         assert!(v.options().unwrap_err().contains("Start BPM"));
         v.start = "20".into();
         assert!(v.options().is_err());
+    }
+
+    /// 16-bit stereo WAV: `secs` seconds of a 440 Hz sine, clipped around 5 s.
+    fn write_wav(path: &Path, secs: u32) {
+        let spec = hound::WavSpec {
+            channels: 2,
+            sample_rate: 8_000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut w = hound::WavWriter::create(path, spec).unwrap();
+        for i in 0..secs * 8_000 {
+            let t = f64::from(i) / 8_000.0;
+            let amp = if (5.0..5.001).contains(&t) { 1.5 } else { 0.3 };
+            let v = (amp * (2.0 * std::f64::consts::PI * 440.0 * t).sin()).clamp(-1.0, 1.0);
+            let s = (v * 32767.0) as i16;
+            w.write_sample(s).unwrap();
+            w.write_sample(s).unwrap();
+        }
+        w.finalize().unwrap();
+    }
+
+    #[test]
+    fn phase_three_pages_render_in_every_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        // Loudness Check works without a collection.
+        app.page = Page::Loudness;
+        frame(&ctx, &mut app);
+        let wav = dir.path().join("rec.wav");
+        write_wav(&wav, 12);
+        app.apply(Action::AnalyzeWav(wav.clone()));
+        assert_eq!(app.page, Page::Loudness);
+        frame(&ctx, &mut app); // progress card
+        app.wait_for_wav();
+        let r = app.view.loudness.result.as_ref().unwrap();
+        assert_eq!(r.clip_count(), 1);
+        frame(&ctx, &mut app);
+        // A broken file shows an error and keeps the last result.
+        let bad = dir.path().join("bad.wav");
+        std::fs::write(&bad, b"RIFF").unwrap();
+        app.apply(Action::AnalyzeWav(bad));
+        app.wait_for_wav();
+        assert!(
+            app.view
+                .loudness
+                .error
+                .as_deref()
+                .unwrap()
+                .contains("not a valid WAV")
+        );
+        assert!(app.view.loudness.result.is_some());
+        frame(&ctx, &mut app);
+
+        // Set Report and Tracklist need the collection.
+        app.view.lib_check_files = false;
+        for page in [Page::Report, Page::Tracklist] {
+            app.page = page;
+            frame(&ctx, &mut app);
+        }
+        app.apply(Action::Import(fixture()));
+        app.wait_for_job();
+        app.page = Page::Report;
+        frame(&ctx, &mut app);
+        assert!(app.view.report.playlist.is_some());
+        app.view.report.choose("Club Night".into());
+        frame(&ctx, &mut app);
+        frame(&ctx, &mut app);
+
+        app.page = Page::Tracklist;
+        frame(&ctx, &mut app);
+        assert_eq!(app.view.tracklist.bars, "32");
+        app.view.tracklist.playlist = Some("Gigs / 2024 / Club Night".into());
+        app.view.tracklist.generate(&app.data.as_ref().unwrap().lib);
+        let (_, tl) = app.view.tracklist.result.as_ref().unwrap();
+        assert_eq!(tl.lines.len(), 11);
+        frame(&ctx, &mut app);
+        app.view.tracklist.format = "Artist only".into();
+        app.view.tracklist.generate(&app.data.as_ref().unwrap().lib);
+        assert!(
+            app.view
+                .tracklist
+                .error
+                .as_deref()
+                .unwrap()
+                .contains("timestamp")
+        );
+        frame(&ctx, &mut app);
+        assert!(
+            !matches!(app.flash, Some(Flash::Error(_))),
+            "{:?}",
+            app.flash
+        );
+    }
+
+    #[test]
+    fn start_options_for_recordings() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let (_ctx, mut app) = app_in(dir.path());
+            app.apply(Action::Import(fixture()));
+            app.wait_for_job();
+        }
+        let wav = dir.path().join("rec.wav");
+        write_wav(&wav, 4);
+        let (ctx, mut app) = app_in(dir.path());
+        app.start_with(StartOptions {
+            playlist: Some("Club Night".into()),
+            wav: Some(wav),
+            ..Default::default()
+        });
+        assert_eq!(app.page, Page::Loudness);
+        app.wait_for_wav();
+        app.wait_for_job();
+        assert!(app.view.loudness.result.is_some());
+        assert_eq!(
+            app.view.report.playlist.as_deref(),
+            Some("Gigs / 2024 / Club Night")
+        );
+        assert!(app.view.tracklist.result.is_some());
+        frame(&ctx, &mut app);
     }
 }

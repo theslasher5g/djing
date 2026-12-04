@@ -4,10 +4,13 @@ pub mod bridge;
 pub mod finder;
 pub mod home;
 pub mod library;
+pub mod loudness;
 pub mod placeholder;
 pub mod planner;
 pub mod prep;
+pub mod report;
 pub mod sorter;
+pub mod tracklist;
 
 use std::sync::Arc;
 
@@ -159,4 +162,59 @@ pub fn grip(ui: &Ui, rect: Rect, color: Color32) {
 pub fn axis_label(ui: &Ui, pos: Pos2, align: Align2, text: &str, color: Color32) {
     ui.painter()
         .text(pos, align, text, theme::mono(12.0), color);
+}
+
+/// Legend entry: a small drawn sample, then the label (right-to-left layout, so label first).
+pub fn legend(ui: &mut Ui, label: &str, sample: impl FnOnce(&egui::Painter, Rect)) {
+    ui.label(
+        egui::RichText::new(label)
+            .font(theme::body(13.0))
+            .color(TEXT_3),
+    );
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(18.0, 12.0), Sense::hover());
+    sample(ui.painter(), rect);
+}
+
+/// Playlist chooser ("Gigs / Club Night · 11 tracks"). Returns the full path that was picked.
+pub fn playlist_combo(
+    ui: &mut Ui,
+    salt: &str,
+    lib: &Library,
+    current: Option<&str>,
+    width: f32,
+) -> Option<String> {
+    let text = current.map_or_else(
+        || "Choose a playlist".to_string(),
+        |p| {
+            let n = lib.playlist(p).map_or(0, |p| p.track_ids.len());
+            format!("{p} · {n} tracks")
+        },
+    );
+    let mut chosen = None;
+    let resp = egui::ComboBox::from_id_salt(salt)
+        .selected_text(text)
+        .width(width)
+        .show_ui(ui, |ui| {
+            for p in &lib.playlists {
+                let path = p.full_path();
+                let label = format!("{path} · {} tracks", p.track_ids.len());
+                if ui
+                    .selectable_label(current == Some(path.as_str()), label)
+                    .clicked()
+                {
+                    chosen = Some(path);
+                }
+            }
+        });
+    resp.response
+        .widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, "Playlist"));
+    chosen
+}
+
+/// The first playlist with tracks, used as a starting point.
+pub fn first_playlist(lib: &Library) -> Option<String> {
+    lib.playlists
+        .iter()
+        .find(|p| !p.track_ids.is_empty())
+        .map(|p| p.full_path())
 }

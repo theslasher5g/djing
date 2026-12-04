@@ -14,6 +14,49 @@ pub struct Config {
     pub prep: PrepConfig,
     pub finder: FinderConfig,
     pub planner: PlannerConfig,
+    pub tracklist: TracklistConfig,
+    pub loudness: LoudnessConfig,
+}
+
+/// Defaults for the Tracklist page.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TracklistConfig {
+    /// Mix length per transition in bars (4 beats each).
+    pub transition_bars: u32,
+    /// Line format; see `tracklist::Template`.
+    pub format: String,
+}
+
+impl Default for TracklistConfig {
+    fn default() -> Self {
+        Self {
+            transition_bars: 32,
+            format: crate::tracklist::DEFAULT_FORMAT.to_string(),
+        }
+    }
+}
+
+/// Limits for the Loudness Check verdict.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LoudnessConfig {
+    /// A change of short-term loudness of at least this many LU within 3 seconds is a jump.
+    pub jump_lu: f64,
+    /// Integrated loudness below this (LUFS) gets the note "quiet".
+    pub quiet_lufs: f64,
+    /// Integrated loudness above this (LUFS) gets the note "very loud".
+    pub loud_lufs: f64,
+}
+
+impl Default for LoudnessConfig {
+    fn default() -> Self {
+        Self {
+            jump_lu: 6.0,
+            quiet_lufs: -14.0,
+            loud_lufs: -6.0,
+        }
+    }
 }
 
 /// Defaults for the Track Finder, Auto Sorter and Bridge Builder.

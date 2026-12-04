@@ -12,7 +12,7 @@ use crate::app::{Action, Shared};
 use crate::theme::{self, BORDER, DIVIDER, LABEL, SURFACE_2, TEXT, TEXT_2, TEXT_3, WARNING};
 use crate::widgets::{self, Col};
 
-use super::{axis_label, grip, no_collection, one_line, track_picker};
+use super::{axis_label, grip, legend, no_collection, one_line, track_picker};
 
 /// UI state of the Set Planner: the set being edited.
 #[derive(Default)]
@@ -242,13 +242,6 @@ fn chart_card(ui: &mut Ui, shared: &Shared<'_>, plan: &Plan) {
             chart(ui, plan, shared.accent);
         }
     });
-}
-
-/// Legend entry: a small drawn sample, then the label (right-to-left layout, so label first).
-fn legend(ui: &mut Ui, label: &str, sample: impl FnOnce(&egui::Painter, Rect)) {
-    ui.label(RichText::new(label).font(theme::body(13.0)).color(TEXT_3));
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(18.0, 12.0), Sense::hover());
-    sample(ui.painter(), rect);
 }
 
 /// The chart from the mock-up: viewBox 640 × 280, energy E1–E5 grid, BPM as a dashed line.

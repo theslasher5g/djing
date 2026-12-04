@@ -4,18 +4,22 @@
 pub mod bridge;
 pub mod camelot;
 pub mod check;
+pub mod clock;
 pub mod config;
 pub mod db;
 pub mod error;
 pub mod finder;
+pub mod loudness;
 pub mod model;
 pub mod planner;
 pub mod prep;
 pub mod rekordbox;
+pub mod report;
 pub mod sorter;
 pub mod summary;
 pub mod tempo;
 mod text;
+pub mod tracklist;
 pub mod workspace;
 
 pub use error::{Error, Result};

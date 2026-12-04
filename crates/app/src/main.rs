@@ -28,6 +28,7 @@ fn main() -> eframe::Result {
         playlist: value("--playlist"),
         from: value("--from"),
         to: value("--to"),
+        wav: value("--wav").map(std::path::PathBuf::from),
     };
     // wgpu (DirectX 12 / Vulkan / Metal) first; OpenGL if no suitable GPU driver is found.
     match run(ws.clone(), start.clone(), eframe::Renderer::Wgpu) {

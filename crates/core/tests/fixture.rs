@@ -328,3 +328,37 @@ fn large_collection_is_fast() {
     let _ = prep::run(&lib, &Config::default().prep);
     eprintln!("check and prep took {:?}", start.elapsed());
 }
+
+#[test]
+fn set_report_and_tracklist() {
+    let lib = rekordbox::load(&fixture()).unwrap();
+    let pl = lib.playlist("Club Night").unwrap();
+    let tracks: Vec<&Track> = lib.playlist_tracks(pl).collect();
+    let r = dj_core::report::report(&pl.full_path(), &tracks, &HashMap::new());
+    assert_eq!(r.rows.len(), 11);
+    assert!(
+        r.summary.starts_with("Tempo rises from 130 to 150 BPM."),
+        "{}",
+        r.summary
+    );
+    assert_eq!(r.bpm_range(), Some((130.0, 150.0)));
+    assert_eq!(r.most_played.len(), dj_core::report::MOST_PLAYED);
+    assert!(
+        r.most_played
+            .windows(2)
+            .all(|w| w[0].play_count >= w[1].play_count)
+    );
+    // Every clash marks both of its keys.
+    for p in &r.clashes {
+        assert!(r.keys[p - 2].breaks && r.keys[p - 1].breaks);
+    }
+
+    let tpl = dj_core::tracklist::Template::parse(dj_core::tracklist::DEFAULT_FORMAT).unwrap();
+    let tl = dj_core::tracklist::build(&tracks, 32, &tpl);
+    assert_eq!(tl.lines.len(), 11);
+    assert!(tl.lines[0].text.starts_with("00:00 "));
+    assert!(tl.lines.windows(2).all(|w| w[1].start_s > w[0].start_s));
+    let length: f64 = tracks.iter().filter_map(|t| t.duration_s).sum();
+    assert!(tl.total_s < length);
+    assert!(tl.warnings.is_empty(), "{:?}", tl.warnings);
+}

@@ -727,6 +727,145 @@ pub fn thousands(n: usize) -> String {
     out
 }
 
+/// Card with a 4 px bar on the left (summary and verdict cards).
+pub fn bar_card<R>(ui: &mut Ui, bar: Color32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let inner = Frame::new()
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin {
+            left: 27,
+            right: 24,
+            top: 24,
+            bottom: 24,
+        })
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 16.0;
+            add(ui)
+        });
+    let r = inner.response.rect;
+    ui.painter().rect_filled(
+        Rect::from_min_size(r.min, Vec2::new(4.0, r.height())),
+        CornerRadius {
+            nw: 10,
+            sw: 10,
+            ne: 0,
+            se: 0,
+        },
+        bar,
+    );
+    inner.inner
+}
+
+/// Metric tile: label, big number, unit below (Loudness Check).
+pub fn metric_tile(
+    ui: &mut Ui,
+    label: &str,
+    value: &str,
+    unit: &str,
+    tone: Tone,
+    accent: Color32,
+) -> Response {
+    let color = tone.color(accent, theme::TEXT);
+    let border = if tone == Tone::Warning {
+        WARNING
+    } else {
+        BORDER
+    };
+    let inner = Frame::new()
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0, border))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::symmetric(20, 18))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(
+                RichText::new(label.to_uppercase())
+                    .font(theme::body(12.0))
+                    .extra_letter_spacing(2.4)
+                    .color(TEXT_3),
+            );
+            ui.label(RichText::new(value).font(theme::heading(30.0)).color(color));
+            ui.label(
+                RichText::new(unit)
+                    .font(theme::body(13.0))
+                    .color(theme::MUTED),
+            );
+        });
+    let text = format!("{label}: {value} {unit}");
+    let resp = inner.response;
+    resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
+    resp
+}
+
+/// Key chip: mono on `--surface-2`; a clash gets a warning border and text.
+pub fn key_chip(ui: &mut Ui, text: &str, warning: bool) -> Response {
+    let color = if warning { WARNING } else { TEXT_2 };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), theme::mono(14.0), color);
+    let size = galley.size() + Vec2::new(24.0, 16.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(6), SURFACE_2);
+    if warning {
+        ui.painter().rect_stroke(
+            rect.shrink(0.5),
+            CornerRadius::same(6),
+            Stroke::new(1.0, WARNING),
+            StrokeKind::Inside,
+        );
+    }
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    let label = if warning {
+        format!("{text}, key clash")
+    } else {
+        text.to_string()
+    };
+    resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, &label));
+    resp
+}
+
+/// Code/preview block: `--bg`, 1 px border, radius 8, mono 14 px, line height 1.8.
+pub fn code_block(ui: &mut Ui, lines: &[String]) {
+    Frame::new()
+        .fill(theme::BG)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::same(18))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            egui::ScrollArea::horizontal()
+                .id_salt(ui.scope_id().with("code"))
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    for line in lines {
+                        let (rect, _) = ui.allocate_exact_size(
+                            Vec2::new(
+                                ui.painter()
+                                    .layout_no_wrap(line.clone(), theme::mono(14.0), TEXT_2)
+                                    .size()
+                                    .x,
+                                25.0,
+                            ),
+                            Sense::hover(),
+                        );
+                        ui.painter().text(
+                            rect.left_center(),
+                            Align2::LEFT_CENTER,
+                            line,
+                            theme::mono(14.0),
+                            TEXT_2,
+                        );
+                    }
+                });
+        });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -134,3 +134,51 @@ and is tested only against the synthetic fixture. Please put a real export in `s
   1360 px window the cards are narrower, so the minimum is 440 px; below that the table scrolls sideways.
 - **Start options** (`--track`, `--set`, `--playlist`, `--from`, `--to`) open a page with data. They make
   screenshots and quick starts easy and are applied once the collection has loaded.
+
+## Phase 3: Recordings and reports
+
+- **Set Report summary** is built from up to three sentences: tempo (rises/falls/stays, the longest flat run of
+  at least three tracks within 0.5 BPM, jumps above 6 BPM, dips of more than 1 BPM), energy (only if at least
+  two tracks have an energy from the Set Planner; a drop of 2 or more levels is named) and keys (all harmonic,
+  where it breaks, or how many clashes). If tempo changes by more than 6 BPM in both directions, the sentence
+  says the tempo "moves back and forth" instead of naming a direction. Half-/double-time counts at its matching
+  tempo, as in the Set Planner.
+- **Key order:** both keys of a clashing change get the amber chip (as in the mock-up), and the caption lists
+  the clashes in words, so the meaning does not depend on color.
+- **Most played:** top 5 by `PlayCount`, ties in playlist order; a track that is twice in the playlist counts
+  once. The bar scale is the top track's count.
+- **BPM curve:** grid lines every 5 BPM rounded around the playlist's range (at least 10 BPM tall); missing
+  BPM values leave a gap in the line.
+- **The Set Report starts with the first playlist** that has tracks; the playlist chooser sits in the page
+  header as in the mock-up, next to "Export as text".
+- **Tracklist timing:** a track starts at the previous start plus the previous length minus the mix time. The
+  mix time is the bar count × 4 beats at the outgoing track's BPM (the incoming track is beatmatched to it);
+  if that track has no BPM, the incoming track's BPM is used, otherwise no mix time. The mix time is capped at
+  half of either track, so short tracks never get a negative slot. Missing lengths or BPM values are listed
+  under the preview.
+- **Tracklist format** is a template: `00:00` is the time, `00:00:00` always shows hours, `Artist` and `Title`
+  are filled in, everything else is copied (`[00:00] Title by Artist` works). Below one hour times are `MM:SS`,
+  from one hour on `H:MM:SS` (Mixcloud and YouTube both accept this). Defaults (32 bars, format) can be set in
+  `dj.toml` under `[tracklist]`. Tracks without artist show "(unknown artist)".
+- **Loudness measurement** uses `ebur128` (EBU R128 / ITU-R BS.1770): integrated loudness, loudness range,
+  true peak (4× oversampling) and short-term loudness once per second for the chart. `hound` reads 8–32-bit
+  PCM and 32-bit float WAV. The file is read in one-second blocks (a one-hour recording uses a few MB of
+  memory and takes about 10 s on a laptop) on a worker thread with a progress bar. MP3/FLAC are not needed
+  because rekordbox records WAV, so `symphonia` is not used; other files get a clear error.
+- **Clipping:** a frame clips when any channel reaches full scale (the largest integer value, or 1.0 for float
+  files). Clipped frames less than 0.5 s apart are one "clipping moment"; the event shows the frame count and
+  the highest level in dBFS (above 0 only possible in float files).
+- **Sudden jumps:** the short-term loudness of a 3-second window differs from the window right before it by at
+  least 6 LU (`[loudness] jump_lu` in `dj.toml`). Quiet parts below -40 LUFS (gaps) and the first and last
+  30 seconds (fade-in, fade-out) are ignored, the largest step of one change is reported, and reports are at
+  least 15 s apart. A breakdown can trigger it; the verdict only asks you to listen to those moments.
+- **Verdict:** "Fix before upload" for silence or more than 5 clipping moments / 200 clipped frames; otherwise
+  "Ready to upload", with notes for clipping, a true peak above 0 dBTP (only when nothing clipped), quiet
+  (below -14 LUFS) or very loud (above -6 LUFS) recordings, and jumps. Each note comes with one piece of
+  advice. Limits in `dj.toml` under `[loudness]`. The verdict bar uses the accent, except for "Fix before
+  upload", which uses the warning color.
+- **Loudness chart:** the per-second curve is reduced to at most 580 points (energy mean per bucket). The top
+  line is the loudest value rounded up to 2 LU, the bottom at least 8 LU lower (more, in 4 LU steps, if the
+  quieter tenth of the recording needs it, at most 24 LU). Events get a warning ring on the curve and a legend.
+- **No WAV in `samples/` yet:** the Loudness Check is tested with generated sine and float WAV files in unit
+  tests and a synthetic 30-minute mix for the screenshots. Check it with a real rekordbox recording.
