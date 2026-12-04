@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KØVAR Toolbox Track Finder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}a{color:inherit;text-decoration:none}
+.app{min-height:900px;display:flex;flex-wrap:wrap;background:#0B0B0C;color:#F2F1EC;font-family:'Space Grotesk',system-ui,sans-serif}
+.side{flex:0 0 248px;background:#101012;border-right:1px solid #2A2A2E}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:28px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{margin:0;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:40px;letter-spacing:.02em}
+.sub{margin:6px 0 0;font-size:15px;color:#B5B5B0}
+.tag{padding:6px 12px;border:1px solid #2A2A2E;border-radius:999px;font-size:12px;letter-spacing:.12em;color:#B5B5B0}
+.card{box-sizing:border-box;padding:24px;background:#141416;border:1px solid #2A2A2E;border-radius:10px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.lbl{font-size:12px;letter-spacing:.25em;color:#8A8A86;text-transform:uppercase}
+.mono{font-family:'JetBrains Mono',monospace}
+.btn{display:inline-block;padding:10px 16px;border-radius:8px;font-weight:500;font-size:14px;text-align:center}
+.tr{display:grid;gap:16px;align-items:center;padding:13px 0;border-bottom:1px solid #222226;font-size:14px}
+.th{display:grid;gap:16px;padding:14px 0;font-size:11px;letter-spacing:.2em;color:#8A8A86;border-bottom:1px solid #2A2A2E;text-transform:uppercase}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;align-items:start}
+.mut{color:#9A9A9A;font-size:13px}
+.bar{height:6px;border-radius:3px;background:#2A2A2E}
+.box{display:inline-block;width:18px;height:18px;box-sizing:border-box;border-radius:4px;border:1px solid #5A5A5E;flex:0 0 auto}
+.chip{padding:8px 12px;border-radius:6px;background:#1B1B1E;font-size:15px}
+</style>
+</helmet>
+<div class="app">
+  <div class="side"><dc-import name="Sidebar" active="finder" accent="{{accent}}" hint-size="248px,900px"></dc-import></div>
+  <main class="main">
+    <header class="hd"><div><h1>Track Finder</h1><p class="sub">Pick a track and see matching next tracks by key and tempo.</p></div><span class="tag">SAMPLE DATA</span></header>
+    <div class="g2">
+      <section class="card" style="gap: 22px">
+        <div class="lbl">Current track</div>
+        <div><div style="font-family: 'Archivo Black', sans-serif; font-size: 28px; line-height: 1.15">Nachtschicht</div><div style="font-size: 15px; color: #B5B5B0; margin-top: 4px">Demo</div></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px"><span class="chip mono">136 BPM</span><span class="chip mono" style="background: {{accent}}; color: #0B0B0C">8A</span><span class="chip mono">Energy 4</span></div>
+        <div style="height: 1px; background: #2A2A2E"></div>
+        <div><div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 10px"><span>BPM tolerance</span><span class="mono">4 %</span></div><div class="bar"><div style="width: 40%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div></div>
+        <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: #D8D7D2"><span class="box" style="background: {{accent}}; border-color: {{accent}}"></span>Include half-time and double-time</label>
+        <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: #D8D7D2"><span class="box"></span>Same genre only</label>
+        <a href="#" class="btn" style="background: {{accent}}; color: #0B0B0C">Choose another track</a>
+      </section>
+      <section class="card" style="padding: 8px 24px 16px; overflow-x: auto; gap: 0">
+        <div style="min-width: 520px">
+          <div class="th" style="grid-template-columns: minmax(0, 2fr) 64px 56px minmax(0, 1.4fr)"><span>Next track</span><span>BPM</span><span>Key</span><span>Match</span></div>
+          <div class="tr" style="grid-template-columns: minmax(0, 2fr) 64px 56px minmax(0, 1.4fr)"><div><div style="font-size: 15px">Betonraum</div><div class="mut">Same key, +2 BPM</div></div><span class="mono">138</span><span class="mono">8A</span><div style="display: flex; align-items: center; gap: 10px"><div class="bar" style="flex: 1"><div style="width: 96%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div><span class="mono" style="width: 28px; text-align: right">96</span></div></div>
+          <div class="tr" style="grid-template-columns: minmax(0, 2fr) 64px 56px minmax(0, 1.4fr)"><div><div style="font-size: 15px">Stahlwerk</div><div class="mut">Key +1, -1 BPM</div></div><span class="mono">135</span><span class="mono">9A</span><div style="display: flex; align-items: center; gap: 10px"><div class="bar" style="flex: 1"><div style="width: 91%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div><span class="mono" style="width: 28px; text-align: right">91</span></div></div>
+          <div class="tr" style="grid-template-columns: minmax(0, 2fr) 64px 56px minmax(0, 1.4fr)"><div><div style="font-size: 15px">Rotorblatt</div><div class="mut">Major and minor swap, +4 BPM</div></div><span class="mono">140</span><span class="mono">8B</span><div style="display: flex; align-items: center; gap: 10px"><div class="bar" style="flex: 1"><div style="width: 84%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div><span class="mono" style="width: 28px; text-align: right">84</span></div></div>
+          <div class="tr" style="grid-template-columns: minmax(0, 2fr) 64px 56px minmax(0, 1.4fr)"><div><div style="font-size: 15px">Schichtwechsel</div><div class="mut">Half-time: 68 BPM equals 136</div></div><span class="mono">68</span><span class="mono">8A</span><div style="display: flex; align-items: center; gap: 10px"><div class="bar" style="flex: 1"><div style="width: 78%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div><span class="mono" style="width: 28px; text-align: right">78</span></div></div>
+          <div class="tr" style="grid-template-columns: minmax(0, 2fr) 64px 56px minmax(0, 1.4fr)"><div><div style="font-size: 15px">Nullpunkt</div><div class="mut">Key -1, -2 BPM</div></div><span class="mono">134</span><span class="mono">7A</span><div style="display: flex; align-items: center; gap: 10px"><div class="bar" style="flex: 1"><div style="width: 74%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div><span class="mono" style="width: 28px; text-align: right">74</span></div></div>
+          <div class="tr" style="grid-template-columns: minmax(0, 2fr) 64px 56px minmax(0, 1.4fr); border-bottom: 0"><div><div style="font-size: 15px">Flutlicht</div><div class="mut">Key +1, but +6 BPM, big jump</div></div><span class="mono">142</span><span class="mono">9A</span><div style="display: flex; align-items: center; gap: 10px"><div class="bar" style="flex: 1"><div style="width: 63%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div><span class="mono" style="width: 28px; text-align: right">63</span></div></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF3D6E","options":["#FF3D6E","#C6FF3D","#3DD6FF","#FFB020"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { accent: this.props.accent ?? '#FF3D6E' }; }
+}
+</script>
+</body>
+</html>

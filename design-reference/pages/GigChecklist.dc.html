@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KØVAR Toolbox Gig Checklists</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}a{color:inherit;text-decoration:none}
+.app{min-height:900px;display:flex;flex-wrap:wrap;background:#0B0B0C;color:#F2F1EC;font-family:'Space Grotesk',system-ui,sans-serif}
+.side{flex:0 0 248px;background:#101012;border-right:1px solid #2A2A2E}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:28px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{margin:0;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:40px;letter-spacing:.02em}
+.sub{margin:6px 0 0;font-size:15px;color:#B5B5B0}
+.tag{padding:6px 12px;border:1px solid #2A2A2E;border-radius:999px;font-size:12px;letter-spacing:.12em;color:#B5B5B0}
+.card{box-sizing:border-box;padding:24px;background:#141416;border:1px solid #2A2A2E;border-radius:10px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.lbl{font-size:12px;letter-spacing:.25em;color:#8A8A86;text-transform:uppercase}
+.mono{font-family:'JetBrains Mono',monospace}
+.btn{display:inline-block;padding:10px 16px;border-radius:8px;font-weight:500;font-size:14px;text-align:center}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;align-items:start}
+.it{display:flex;align-items:center;gap:12px;font-size:15px;color:#D8D7D2}
+.bx{display:inline-block;width:20px;height:20px;box-sizing:border-box;border-radius:5px;border:1px solid #5A5A5E;flex:0 0 auto}
+.fc{padding:8px 14px;border-radius:999px;border:1px solid #2A2A2E;font-size:13px;color:#B5B5B0}
+.bar{height:8px;border-radius:4px;background:#2A2A2E}
+</style>
+</helmet>
+<div class="app">
+  <div class="side"><dc-import name="Sidebar" active="gig" accent="{{accent}}" hint-size="248px,900px"></dc-import></div>
+  <main class="main">
+    <header class="hd"><div><h1>Gig Checklists</h1><p class="sub">Templates for before, during and after a gig. Tick items off and add your own.</p></div><span class="tag">SAMPLE DATA</span></header>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px"><span class="fc" style="border-color: {{accent}}; color: {{accent}}">Club gig</span><span class="fc">Open decks</span><span class="fc">Private party</span></div>
+    <section class="card" style="gap: 10px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px"><div class="lbl">Progress</div><div class="mono" style="font-size: 14px">9 of 16 done</div></div>
+      <div class="bar"><div style="width: 56%; height: 8px; border-radius: 4px; background: {{accent}}"></div></div>
+    </section>
+    <div class="g2">
+      <section class="card"><div class="lbl">Gear</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Controller and USB cable</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Headphones</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Laptop and charger</div>
+        <div class="it"><span class="bx"></span>Spare cables (RCA, 3.5 mm)</div>
+        <div class="it"><span class="bx"></span>Power strip</div>
+      </section>
+      <section class="card"><div class="lbl">Music</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Set planned and cues checked</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Backup copy on USB stick</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Library backup confirmed</div>
+        <div class="it"><span class="bx"></span>Recording folder has space</div>
+        <div class="it"><span class="bx"></span>Spare tracks for a longer slot</div>
+      </section>
+      <section class="card"><div class="lbl">Before doors</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Confirm time and slot length</div>
+        <div class="it"><span class="bx" style="background: {{accent}}; border-color: {{accent}}"></span>Ask about monitor and gain</div>
+        <div class="it"><span class="bx"></span>Sound check on the club system</div>
+      </section>
+      <section class="card"><div class="lbl">After the set</div>
+        <div class="it"><span class="bx"></span>Save the recording</div>
+        <div class="it"><span class="bx"></span>Thank the organiser</div>
+        <div class="it"><span class="bx"></span>Post a clip and tag the venue</div>
+      </section>
+    </div>
+    <a href="#" class="btn" style="border: 1px dashed {{accent}}; color: {{accent}}; align-self: flex-start">Add an item</a>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF3D6E","options":["#FF3D6E","#C6FF3D","#3DD6FF","#FFB020"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { accent: this.props.accent ?? '#FF3D6E' }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DJ_PLAYLISTS Version="1.0.0">
+  <PRODUCT Name="rekordbox" Version="6.8.5" Company="AlphaTheta"/>
+  <COLLECTION Entries="37">
+    <TRACK TrackID="1" Name="Stahlwerk" Artist="Alarmstufe" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000001" TotalTime="372" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="132.00" DateModified="2024-05-01" DateAdded="2024-05-02" BitRate="320" SampleRate="44100" Comments="" PlayCount="14" Rating="204" Location="file://localhost/C:/Users/dj/Music/Techno/Alarmstufe%20-%20Stahlwerk.mp3" Remixer="" Tonality="Am" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="132.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="2" Name="Stahlwerk (Original Mix)" Artist="Alarmstufe" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000002" TotalTime="373" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="132.00" DateModified="2024-05-01" DateAdded="2024-05-03" BitRate="320" SampleRate="44100" Comments="" PlayCount="2" Rating="102" Location="file://localhost/C:/Users/dj/Music/Techno/Alarmstufe%20-%20Stahlwerk%20%28Original%20Mix%29.mp3" Remixer="" Tonality="8A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="132.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="3" Name="Stahlwerk (Extended Mix)" Artist="Alarmstufe" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000003" TotalTime="455" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="132.00" DateModified="2024-05-01" DateAdded="2024-05-04" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Alarmstufe%20-%20Stahlwerk%20%28Extended%20Mix%29.mp3" Remixer="" Tonality="Am" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="132.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="4" Name="Kaltfront" Artist="Nachtfalter" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000004" TotalTime="401" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="134.00" DateModified="2024-05-01" DateAdded="2024-05-05" BitRate="320" SampleRate="44100" Comments="" PlayCount="7" Rating="153" Location="file://localhost/C:/Users/dj/Music/Techno/Nachtfalter%20-%20Kaltfront.mp3" Remixer="" Tonality="Em" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="134.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="5" Name="Bunker 3000" Artist="Nachtfalter" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000005" TotalTime="389" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="135.00" DateModified="2024-05-01" DateAdded="2024-05-06" BitRate="256" SampleRate="44100" Comments="" PlayCount="3" Rating="153" Location="file://localhost/C:/Users/dj/Music/Techno/Nachtfalter%20-%20Bunker%203000.mp3" Remixer="" Tonality="9A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="135.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.200" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="" Type="0" Start="64.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="" Type="0" Start="96.000" Num="2" Red="230" Green="40" Blue="40"/>
+    </TRACK>
+    <TRACK TrackID="6" Name="Pulsar" Artist="Kreisel &amp; Strom" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000006" TotalTime="410" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="136.00" DateModified="2024-05-01" DateAdded="2024-05-07" BitRate="320" SampleRate="44100" Comments="" PlayCount="9" Rating="204" Location="file://localhost/C:/Users/dj/Music/Techno/Kreisel%20%26%20Strom%20-%20Pulsar.mp3" Remixer="" Tonality="Bm" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="136.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="7" Name="Pulsar" Artist="Strom, Kreisel" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000007" TotalTime="411" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="136.00" DateModified="2024-05-01" DateAdded="2024-05-08" BitRate="320" SampleRate="44100" Comments="" PlayCount="1" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Strom%2C%20Kreisel%20-%20Pulsar.mp3" Remixer="" Tonality="10A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="136.00" Metro="4/4" Battito="1"/>
+    </TRACK>
+    <TRACK TrackID="8" Name="Dämmerung" Artist="Hallraum" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000008" TotalTime="360" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="137.00" DateModified="2024-05-01" DateAdded="2024-05-09" BitRate="128" SampleRate="44100" Comments="" PlayCount="4" Rating="102" Location="file://localhost/C:/Users/dj/Music/Techno/Hallraum%20-%20D%C3%A4mmerung.mp3" Remixer="" Tonality="F#m" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="137.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="9" Name="Morgengrau" Artist="Hallraum" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000009" TotalTime="395" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="138.00" DateModified="2024-05-01" DateAdded="2024-05-10" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Hallraum%20-%20Morgengrau.mp3" Remixer="" Tonality="" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="138.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="10" Name="Rotor" Artist="Zentrifuge" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000010" TotalTime="402" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="138.00" DateModified="2024-05-01" DateAdded="2024-05-11" BitRate="320" SampleRate="44100" Comments="" PlayCount="5" Rating="153" Location="file://localhost/C:/Users/dj/Music/Techno/Zentrifuge%20-%20Rotor.mp3" Remixer="" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="138.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="11" Name="Stator" Artist="Zentrifuge" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000011" TotalTime="380" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="0.00" DateModified="2024-05-01" DateAdded="2024-05-12" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Zentrifuge%20-%20Stator.mp3" Remixer="" Tonality="C#m" Label="" Mix="">
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="12" Name="Achse" Artist="Zentrifuge" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000012" TotalTime="377" DiscNumber="0" TrackNumber="0" Year="2024" DateModified="2024-05-01" DateAdded="2024-05-13" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Zentrifuge%20-%20Achse.mp3" Remixer="" Tonality="G#m" Label="" Mix="">
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="13" Name="Unbekannte Promo" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000013" TotalTime="350" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="140.00" DateModified="2024-05-01" DateAdded="2024-05-14" BitRate="320" SampleRate="44100" Comments="" PlayCount="2" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Unbekannt%20-%20Unbekannte%20Promo.mp3" Remixer="" Tonality="1A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="140.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="14" Name="Fundament" Artist="Betonmisch" Composer="" Album="" Grouping="" Kind="MP3 File" Size="10000014" TotalTime="366" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="140.00" DateModified="2024-05-01" DateAdded="2024-05-15" BitRate="320" SampleRate="44100" Comments="" PlayCount="6" Rating="153" Location="file://localhost/C:/Users/dj/Music/Techno/Betonmisch%20-%20Fundament.mp3" Remixer="" Tonality="D#m" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="140.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="15" Name="Rohbau" Artist="Betonmisch" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000015" TotalTime="381" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="141.00" DateModified="2024-05-01" DateAdded="2024-05-16" BitRate="192" SampleRate="44100" Comments="" PlayCount="1" Rating="51" Location="file://localhost/C:/Users/dj/Music/Techno/Betonmisch%20-%20Rohbau.mp3" Remixer="" Tonality="2A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="141.00" Metro="4/4" Battito="1"/>
+    </TRACK>
+    <TRACK TrackID="16" Name="Glut" Artist="Funkenflug" Composer="" Album="" Grouping="" Genre="Hard Techno" Kind="WAV File" Size="10000016" TotalTime="420" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="142.00" DateModified="2024-05-01" DateAdded="2024-05-17" BitRate="1411" SampleRate="44100" Comments="" PlayCount="11" Rating="255" Location="file://localhost/C:/Users/dj/Music/Techno/Funkenflug%20-%20Glut.wav" Remixer="" Tonality="Bbm" Label="" Mix="" FutureAttribute="ignored">
+      <TEMPO Inizio="0.025" Bpm="142.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+      <POSITION_MARK Name="Loop 8" Type="4" Start="32.000" End="35.500" Num="-1"/>
+      <POSITION_MARK Name="Hot Loop" Type="4" Start="64.000" End="65.700" Num="4" Red="255" Green="140" Blue="0"/>
+      <UNKNOWN_ELEMENT Foo="bar"/>
+    </TRACK>
+    <TRACK TrackID="17" Name="Asche" Artist="Funkenflug" Composer="" Album="" Grouping="" Genre="Hard Techno" Kind="WAV File" Size="10000017" TotalTime="415" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="143.00" DateModified="2024-05-01" DateAdded="2024-05-18" BitRate="128" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Funkenflug%20-%20Asche.wav" Remixer="" Tonality="3A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="143.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="18" Name="Signal" Artist="Sirene" Composer="" Album="" Grouping="" Genre="Hard Techno" Kind="MP3 File" Size="10000018" TotalTime="398" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="144.00" DateModified="2024-05-01" DateAdded="2024-05-19" BitRate="320" SampleRate="44100" Comments="" PlayCount="8" Rating="204" Location="file://localhost/C:/Users/dj/Music/Techno/Sirene%20-%20Signal.mp3" Remixer="" Tonality="Fm" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="144.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="19" Name="Signal" Artist="Sirene" Composer="" Album="" Grouping="" Genre="Hard Techno" Kind="MP3 File" Size="10000019" TotalTime="260" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="144.00" DateModified="2024-05-01" DateAdded="2024-05-20" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Sirene%20-%20Signal.mp3" Remixer="" Tonality="4A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="144.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="20" Name="Notruf" Artist="Sirene" Composer="" Album="" Grouping="" Genre="Hard Techno" Kind="FLAC File" Size="10000020" TotalTime="405" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="145.00" DateModified="2024-05-01" DateAdded="2024-05-21" BitRate="320" SampleRate="44100" Comments="" PlayCount="3" Rating="153" Location="file://localhost/C:/Users/dj/Music/Techno/Sirene%20-%20Notruf.flac" Remixer="" Tonality="Cm" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="145.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.200" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="" Type="0" Start="64.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="" Type="0" Start="96.000" Num="2" Red="230" Green="40" Blue="40"/>
+    </TRACK>
+    <TRACK TrackID="21" Name="Trampolin" Artist="Hüpfburg" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000021" TotalTime="240" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="145.00" DateModified="2024-05-01" DateAdded="2024-05-22" BitRate="320" SampleRate="44100" Comments="" PlayCount="12" Rating="204" Location="file://localhost/C:/Users/dj/Music/Bounce/H%C3%BCpfburg%20-%20Trampolin.mp3" Remixer="" Tonality="5A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="145.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="22" Name="Gummiband" Artist="Hüpfburg" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000022" TotalTime="236" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="146.00" DateModified="2024-05-01" DateAdded="2024-05-23" BitRate="320" SampleRate="44100" Comments="" PlayCount="6" Rating="153" Location="file://localhost/C:/Users/dj/Music/Bounce/H%C3%BCpfburg%20-%20Gummiband.mp3" Remixer="" Tonality="Gm" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="146.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="23" Name="Boing" Artist="Sprungfeder" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000023" TotalTime="228" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="147.00" DateModified="2024-05-01" DateAdded="2024-05-24" BitRate="160" SampleRate="44100" Comments="" PlayCount="9" Rating="153" Location="file://localhost/C:/Users/dj/Music/Bounce/Sprungfeder%20-%20Boing.mp3" Remixer="" Tonality="6A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="147.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="24" Name="Hochsprung" Artist="Sprungfeder" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000024" TotalTime="231" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="148.00" DateModified="2024-05-01" DateAdded="2024-05-25" BitRate="320" SampleRate="44100" Comments="" PlayCount="15" Rating="255" Location="file://localhost/C:/Users/dj/Music/Bounce/Sprungfeder%20-%20Hochsprung.mp3" Remixer="" Tonality="Dm" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="148.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="25" Name="Hochsprung" Artist="Sprungfeder" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000025" TotalTime="232" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="148.00" DateModified="2024-05-01" DateAdded="2024-05-26" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Bounce/Sprungfeder%20-%20Hochsprung.mp3" Remixer="" Tonality="7A" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="148.00" Metro="4/4" Battito="1"/>
+    </TRACK>
+    <TRACK TrackID="26" Name="Stampede" Artist="Pogo Pogo" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000026" TotalTime="219" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="149.00" DateModified="2024-05-01" DateAdded="2024-05-27" BitRate="320" SampleRate="44100" Comments="" PlayCount="4" Rating="102" Location="file://localhost/C:/Users/dj/Music/Bounce/Pogo%20Pogo%20-%20Stampede.mp3" Remixer="" Tonality="Am" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="149.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="27" Name="Ekstase" Artist="Pogo Pogo" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000027" TotalTime="225" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="150.00" DateModified="2024-05-01" DateAdded="2024-05-28" BitRate="320" SampleRate="44100" Comments="" PlayCount="7" Rating="153" Location="file://localhost/C:/Users/dj/Music/Bounce/Pogo%20Pogo%20-%20Ekstase.mp3" Remixer="" Tonality="C" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="150.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="28" Name="Euphorie" Artist="Pogo Pogo" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000028" TotalTime="229" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="150.00" DateModified="2024-05-01" DateAdded="2024-05-01" BitRate="320" SampleRate="44100" Comments="" PlayCount="2" Rating="0" Location="file://localhost/C:/Users/dj/Music/Bounce/Pogo%20Pogo%20-%20Euphorie.mp3" Remixer="" Tonality="8B" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="150.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="29" Name="Abprall" Artist="Flummi" Composer="" Album="" Grouping="" Genre="Bounce" Kind="AIFF File" Size="10000029" TotalTime="241" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="152.00" DateModified="2024-05-01" DateAdded="2024-05-02" BitRate="320" SampleRate="44100" Comments="" PlayCount="1" Rating="0" Location="file://localhost/C:/Users/dj/Music/Bounce/Flummi%20-%20Abprall.aiff" Remixer="" Tonality="G" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="152.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.200" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="" Type="0" Start="64.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="" Type="0" Start="96.000" Num="2" Red="230" Green="40" Blue="40"/>
+    </TRACK>
+    <TRACK TrackID="30" Name="Rebound" Artist="Flummi" Composer="" Album="" Grouping="" Genre="Bounce" Kind="MP3 File" Size="10000030" TotalTime="238" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="155.00" DateModified="2024-05-01" DateAdded="2024-05-03" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Bounce/Flummi%20-%20Rebound.mp3" Remixer="" Tonality="??" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="155.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="31" Name="Treppe" Artist="Gross &amp; Klein" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000031" TotalTime="420" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="130.00" DateModified="2024-05-01" DateAdded="2024-05-04" BitRate="320" SampleRate="44100" Comments="" PlayCount="3" Rating="153" Location="file://localhost/C:/Users/dj/Music/Techno/Gross%20%26%20Klein%20-%20Treppe.mp3" Remixer="" Tonality="Db" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="130.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="32" Name="Aufzug" Artist="Gross &amp; Klein" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000032" TotalTime="415" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="131.00" DateModified="2024-05-01" DateAdded="2024-05-05" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Gross%20%26%20Klein%20-%20Aufzug.mp3" Remixer="" Tonality="Ab" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="131.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="33" Name="Öl &amp; Wasser" Artist="Klangkörper" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000033" TotalTime="390" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="133.00" DateModified="2024-05-01" DateAdded="2024-05-06" BitRate="320" SampleRate="44100" Comments="Comment with umlaut ü &amp; symbols &lt;&gt;" PlayCount="2" Rating="102" Location="file://localhost/C:/Users/dj/Music/Techno/Klangk%C3%B6rper%20-%20%C3%96l%20%26%20Wasser.mp3" Remixer="" Tonality="Ebm" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="133.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Intro" Type="0" Start="0.100" Num="0" Red="40" Green="226" Blue="20"/>
+      <POSITION_MARK Name="Break" Type="0" Start="96.000" Num="1" Red="48" Green="90" Blue="255"/>
+      <POSITION_MARK Name="Drop" Type="0" Start="128.000" Num="2" Red="230" Green="40" Blue="40"/>
+      <POSITION_MARK Name="Outro" Type="0" Start="320.000" Num="3" Red="224" Green="100" Blue="27"/>
+    </TRACK>
+    <TRACK TrackID="34" Name="Funke" Artist="Kurzschluss" Composer="" Album="" Grouping="" Genre="Hard Techno" Kind="MP3 File" Size="10000034" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="139.50" DateModified="2024-05-01" DateAdded="2024-05-07" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Kurzschluss%20-%20Funke.mp3" Remixer="" Tonality="11B" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="139.50" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="35" Name="Funke" Artist="Kurzschluss" Composer="" Album="" Grouping="" Genre="Hard Techno" Kind="MP3 File" Size="10000035" TotalTime="300" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="139.50" DateModified="2024-05-01" DateAdded="2024-05-08" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Kurzschluss%20-%20Funke.mp3" Remixer="" Tonality="11B" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="139.50" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="36" Name="Metronom" Artist="Taktgeber" Composer="" Album="" Grouping="" Genre="Techno" Kind="M4A File" Size="10000036" TotalTime="360" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="128.00" DateModified="2024-05-01" DateAdded="2024-05-09" BitRate="320" SampleRate="44100" Comments="" PlayCount="1" Rating="0" Location="file://localhost/C:/Users/dj/Music/Techno/Taktgeber%20-%20Metronom.m4a" Remixer="" Tonality="12B" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="128.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="Start" Type="0" Start="0.100" Num="-1"/>
+      <POSITION_MARK Name="Peak" Type="0" Start="180.000" Num="-1"/>
+      <POSITION_MARK Name="mix out" Type="0" Start="330.000" Num="-1"/>
+    </TRACK>
+    <TRACK TrackID="37" Name="Ohne Pfad" Artist="Leerlauf" Composer="" Album="" Grouping="" Genre="Techno" Kind="MP3 File" Size="10000037" TotalTime="333" DiscNumber="0" TrackNumber="0" Year="2024" AverageBpm="134.00" DateModified="2024-05-01" DateAdded="2024-05-10" BitRate="320" SampleRate="44100" Comments="" PlayCount="0" Rating="0" Remixer="" Tonality="9B" Label="" Mix="">
+      <TEMPO Inizio="0.025" Bpm="134.00" Metro="4/4" Battito="1"/>
+      <POSITION_MARK Name="" Type="0" Start="0.100" Num="-1"/>
+    </TRACK>
+  </COLLECTION>
+  <PLAYLISTS>
+    <NODE Type="0" Name="ROOT" Count="5">
+      <NODE Type="0" Name="Gigs" Count="1">
+        <NODE Type="0" Name="2024" Count="1">
+          <NODE Name="Club Night" Type="1" KeyType="0" Entries="11">
+          <TRACK Key="31"/>
+          <TRACK Key="1"/>
+          <TRACK Key="4"/>
+          <TRACK Key="6"/>
+          <TRACK Key="8"/>
+          <TRACK Key="16"/>
+          <TRACK Key="18"/>
+          <TRACK Key="20"/>
+          <TRACK Key="21"/>
+          <TRACK Key="24"/>
+          <TRACK Key="27"/>
+        </NODE>
+        </NODE>
+      </NODE>
+      <NODE Name="Techno Warmup" Type="1" KeyType="0" Entries="9">
+        <TRACK Key="36"/>
+        <TRACK Key="31"/>
+        <TRACK Key="32"/>
+        <TRACK Key="1"/>
+        <TRACK Key="33"/>
+        <TRACK Key="4"/>
+        <TRACK Key="5"/>
+        <TRACK Key="6"/>
+        <TRACK Key="8"/>
+      </NODE>
+      <NODE Name="Bounce Peak" Type="1" KeyType="0" Entries="9">
+        <TRACK Key="21"/>
+        <TRACK Key="22"/>
+        <TRACK Key="23"/>
+        <TRACK Key="24"/>
+        <TRACK Key="26"/>
+        <TRACK Key="27"/>
+        <TRACK Key="28"/>
+        <TRACK Key="29"/>
+        <TRACK Key="30"/>
+      </NODE>
+      <NODE Name="Techno to Bounce" Type="1" KeyType="0" Entries="8">
+        <TRACK Key="18"/>
+        <TRACK Key="20"/>
+        <TRACK Key="4"/>
+        <TRACK Key="21"/>
+        <TRACK Key="26"/>
+        <TRACK Key="1"/>
+        <TRACK Key="27"/>
+        <TRACK Key="16"/>
+      </NODE>
+      <NODE Name="Empty" Type="1" KeyType="0" Entries="0"/>
+      <NODE Name="With Errors" Type="1" KeyType="0" Entries="4">
+        <TRACK Key="1"/>
+        <TRACK Key="9999"/>
+        <TRACK Key="4"/>
+        <TRACK Key="abc"/>
+      </NODE>
+      <NODE Name="Path Playlist" Type="1" KeyType="1" Entries="1">
+        <TRACK Key="file://localhost/C:/Users/dj/Music/Techno/Nachtfalter%20-%20Bunker%203000.mp3"/>
+      </NODE>
+    </NODE>
+  </PLAYLISTS>
+</DJ_PLAYLISTS>

@@ -1,0 +1,964 @@
+//! Application state, background loading, navigation and the page shell.
+
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, channel};
+
+use dj_core::check::{CheckOptions, CheckReport, IssueGroup, IssueKind};
+use dj_core::db::{BackupStatus, ImportRecord};
+use dj_core::prep::PrepReport;
+use dj_core::summary::Summary;
+use dj_core::{Workspace, prep, summary};
+use eframe::egui::{
+    self, Align, Align2, Color32, CornerRadius, Frame, Layout, Margin, Pos2, RichText, Role, Sense,
+    Stroke, Ui, Vec2, WidgetInfo,
+};
+
+use crate::pages;
+use crate::theme::{self, BG, SIDEBAR, SURFACE_2, TEXT, TEXT_3};
+use crate::widgets;
+
+/// One screen of the app (see `design-reference/DESIGN.md`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Page {
+    Home,
+    Finder,
+    Planner,
+    Sorter,
+    Bridge,
+    Library,
+    Prep,
+    Wishlist,
+    Report,
+    Tracklist,
+    Loudness,
+    Practice,
+    Gig,
+    Calc,
+    Reels,
+}
+
+impl Page {
+    pub const ALL: [Page; 15] = [
+        Page::Home,
+        Page::Finder,
+        Page::Planner,
+        Page::Sorter,
+        Page::Bridge,
+        Page::Library,
+        Page::Prep,
+        Page::Wishlist,
+        Page::Report,
+        Page::Tracklist,
+        Page::Loudness,
+        Page::Practice,
+        Page::Gig,
+        Page::Calc,
+        Page::Reels,
+    ];
+
+    /// Key from `DESIGN.md` (`home`, `finder`, …, `calc`, `reels`).
+    pub fn key(self) -> &'static str {
+        match self {
+            Page::Home => "home",
+            Page::Finder => "finder",
+            Page::Planner => "planner",
+            Page::Sorter => "sorter",
+            Page::Bridge => "bridge",
+            Page::Library => "library",
+            Page::Prep => "prep",
+            Page::Wishlist => "wishlist",
+            Page::Report => "report",
+            Page::Tracklist => "tracklist",
+            Page::Loudness => "loudness",
+            Page::Practice => "practice",
+            Page::Gig => "gig",
+            Page::Calc => "calc",
+            Page::Reels => "reels",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Page> {
+        let k = key.trim().to_lowercase();
+        Page::ALL.into_iter().find(|p| p.key() == k)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Page::Home => "Home",
+            Page::Finder => "Track Finder",
+            Page::Planner => "Set Planner",
+            Page::Sorter => "Auto Sorter",
+            Page::Bridge => "Bridge Builder",
+            Page::Library => "Library Check",
+            Page::Prep => "Track Prep",
+            Page::Wishlist => "Wishlist",
+            Page::Report => "Set Report",
+            Page::Tracklist => "Tracklist",
+            Page::Loudness => "Loudness Check",
+            Page::Practice => "Practice Log",
+            Page::Gig => "Gig Checklists",
+            Page::Calc => "Calculators",
+            Page::Reels => "Reels",
+        }
+    }
+
+    pub fn subtitle(self) -> &'static str {
+        match self {
+            Page::Home => "Import your rekordbox export and see what is in your collection.",
+            Page::Finder => "Pick a track and see matching next tracks by key and tempo.",
+            Page::Planner => "Tracks in order, energy per track, warnings for jumps.",
+            Page::Sorter => {
+                "Suggests an order for a pool of tracks: rising tempo, as many harmonic transitions as possible."
+            }
+            Page::Bridge => {
+                "Pick a start and an end track. The tool finds tracks in between that raise the tempo evenly and fit harmonically."
+            }
+            Page::Library => {
+                "Duplicates, missing keys and tags, low quality and missing files in your collection."
+            }
+            Page::Prep => "See which tracks have intro, break, drop and outro cues set.",
+            Page::Wishlist => "Tracks you want to buy, with tempo, key and where to find them.",
+            Page::Report => "BPM curve, key order and most played tracks for a playlist.",
+            Page::Tracklist => {
+                "Turn a playlist into a tracklist with timestamps, ready to paste into Mixcloud."
+            }
+            Page::Loudness => {
+                "Check a WAV recording before you upload it: loudness, peaks and sudden jumps."
+            }
+            Page::Practice => {
+                "Log each session with a goal and a short note. Watch your weeks add up."
+            }
+            Page::Gig => {
+                "Templates for before, during and after a gig. Tick items off and add your own."
+            }
+            Page::Calc => "Small helpers for bars, loops and tempo changes.",
+            Page::Reels => {
+                "Build a clip from phone video and your recording, find drop moments and track what works."
+            }
+        }
+    }
+
+    /// Phase of the plan in which the screen is built.
+    pub fn phase(self) -> u8 {
+        match self {
+            Page::Home | Page::Library | Page::Prep => 1,
+            Page::Finder | Page::Planner | Page::Sorter | Page::Bridge => 2,
+            Page::Report | Page::Tracklist | Page::Loudness => 3,
+            Page::Wishlist | Page::Practice | Page::Gig => 4,
+            Page::Calc => 5,
+            Page::Reels => 6,
+        }
+    }
+}
+
+/// Sidebar entries in the order of `pages/Sidebar.dc.html`.
+enum Nav {
+    Heading(&'static str),
+    Link(Page),
+}
+
+const NAV: [Nav; 19] = [
+    Nav::Link(Page::Home),
+    Nav::Heading("SETS"),
+    Nav::Link(Page::Finder),
+    Nav::Link(Page::Planner),
+    Nav::Link(Page::Sorter),
+    Nav::Link(Page::Bridge),
+    Nav::Heading("LIBRARY"),
+    Nav::Link(Page::Library),
+    Nav::Link(Page::Prep),
+    Nav::Link(Page::Wishlist),
+    Nav::Heading("RECORDINGS"),
+    Nav::Link(Page::Report),
+    Nav::Link(Page::Tracklist),
+    Nav::Link(Page::Loudness),
+    Nav::Heading("MORE"),
+    Nav::Link(Page::Practice),
+    Nav::Link(Page::Gig),
+    Nav::Link(Page::Calc),
+    Nav::Link(Page::Reels),
+];
+
+/// Everything computed from the current export.
+pub struct Loaded {
+    pub path: PathBuf,
+    pub summary: Summary,
+    pub check: CheckReport,
+    pub prep: PrepReport,
+}
+
+/// Feedback shown at the top of the main area.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Flash {
+    Notice(String),
+    Error(String),
+}
+
+/// What the user asked for during a frame; applied after drawing.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    Go(Page),
+    ChooseFile,
+    Import(PathBuf),
+    Reload,
+    ConfirmBackup,
+    SetAccent(String),
+    Ignore(IssueKind, String),
+    Restore(IssueKind, String),
+    ExportCsv,
+    DismissFlash,
+}
+
+/// Prep table filter.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PrepFilter {
+    Incomplete,
+    All,
+    Complete,
+}
+
+/// UI state that is not data: filters, inputs, paging.
+pub struct ViewState {
+    pub path_input: String,
+    pub lib_group: Option<IssueGroup>,
+    pub lib_show_ignored: bool,
+    pub lib_check_files: bool,
+    pub lib_limit: usize,
+    pub prep_filter: PrepFilter,
+    pub prep_search: String,
+    pub prep_limit: usize,
+}
+
+impl Default for ViewState {
+    fn default() -> Self {
+        Self {
+            path_input: String::new(),
+            lib_group: None,
+            lib_show_ignored: false,
+            lib_check_files: true,
+            lib_limit: PAGE_ROWS,
+            prep_filter: PrepFilter::Incomplete,
+            prep_search: String::new(),
+            prep_limit: PAGE_ROWS,
+        }
+    }
+}
+
+/// Rows shown per "Show more" step in long tables.
+pub const PAGE_ROWS: usize = 200;
+
+/// Read-only data handed to the page functions.
+pub struct Shared<'a> {
+    pub accent: Color32,
+    pub accent_hex: &'a str,
+    pub data: Option<&'a Loaded>,
+    pub backup: Option<&'a BackupStatus>,
+    pub last_import: Option<&'a ImportRecord>,
+    pub busy: Option<&'a str>,
+    pub files_hovered: bool,
+}
+
+enum Job {
+    Import(PathBuf),
+    Reload,
+}
+
+struct JobOutput {
+    result: Result<Loaded, String>,
+    imported: bool,
+}
+
+pub struct KovarApp {
+    pub(crate) ws: Workspace,
+    pub(crate) accent_hex: String,
+    pub(crate) accent: Color32,
+    pub(crate) page: Page,
+    pub(crate) flash: Option<Flash>,
+    pub(crate) data: Option<Loaded>,
+    pub(crate) view: ViewState,
+    backup: Option<BackupStatus>,
+    last_import: Option<ImportRecord>,
+    job: Option<(Receiver<JobOutput>, String)>,
+    ctx: egui::Context,
+}
+
+impl KovarApp {
+    /// Sets up fonts and style, reads settings and starts loading the last export.
+    pub fn new(ctx: &egui::Context, ws: Workspace) -> Self {
+        theme::install_fonts(ctx);
+        let mut app = Self {
+            ws,
+            accent_hex: dj_core::db::ACCENTS[0].0.to_string(),
+            accent: theme::parse_hex(dj_core::db::ACCENTS[0].0),
+            page: Page::Home,
+            flash: None,
+            data: None,
+            view: ViewState::default(),
+            backup: None,
+            last_import: None,
+            job: None,
+            ctx: ctx.clone(),
+        };
+        match app.ws.db() {
+            Ok(db) => {
+                if let Ok(a) = db.accent() {
+                    app.accent = theme::parse_hex(&a);
+                    app.accent_hex = a;
+                }
+            }
+            Err(e) => {
+                app.flash = Some(Flash::Error(format!(
+                    "Could not open the database {}: {e}",
+                    app.ws.db_path.display()
+                )));
+            }
+        }
+        theme::apply_style(ctx, app.accent);
+        app.refresh_settings();
+        if app.last_import.is_some() {
+            app.start_job(Job::Reload);
+        }
+        app
+    }
+
+    fn refresh_settings(&mut self) {
+        if let Ok(db) = self.ws.db() {
+            self.backup = db.backup_status().ok();
+            self.last_import = db.last_import().ok().flatten();
+        }
+    }
+
+    fn start_job(&mut self, job: Job) {
+        let label = match &job {
+            Job::Import(p) => format!("Reading {}", p.display()),
+            Job::Reload => "Reading your collection".to_string(),
+        };
+        let (tx, rx) = channel();
+        let ws = self.ws.clone();
+        let check_files = self.view.lib_check_files;
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let imported = matches!(job, Job::Import(_));
+            let result = compute(&ws, job, check_files).map_err(|e| e.to_string());
+            // The receiver may be gone if the window closed; nothing to do then.
+            let _ = tx.send(JobOutput { result, imported });
+            ctx.request_repaint();
+        });
+        self.job = Some((rx, label));
+    }
+
+    /// Blocks until the running job is done (used by tests).
+    #[cfg(test)]
+    pub fn wait_for_job(&mut self) {
+        if let Some((rx, _)) = self.job.take()
+            && let Ok(out) = rx.recv()
+        {
+            self.finish_job(out);
+        }
+    }
+
+    fn poll_job(&mut self) {
+        let done = match &self.job {
+            Some((rx, _)) => rx.try_recv().ok(),
+            None => None,
+        };
+        if let Some(out) = done {
+            self.job = None;
+            self.finish_job(out);
+        }
+    }
+
+    fn finish_job(&mut self, out: JobOutput) {
+        match out.result {
+            Ok(loaded) => {
+                if out.imported {
+                    self.flash = Some(Flash::Notice(format!(
+                        "Imported {} tracks and {} playlists from {}.",
+                        widgets::thousands(loaded.summary.tracks),
+                        widgets::thousands(loaded.summary.playlists),
+                        loaded.path.display()
+                    )));
+                }
+                self.data = Some(loaded);
+            }
+            Err(e) => self.flash = Some(Flash::Error(e)),
+        }
+        self.refresh_settings();
+    }
+
+    /// Opens a page directly (used by the `--page` start option).
+    pub fn open(&mut self, page: Page) {
+        self.page = page;
+    }
+
+    /// Draws one frame. Separate from [`eframe::App::ui`] so tests can run it headless.
+    pub fn draw(&mut self, ui: &mut Ui) {
+        self.poll_job();
+
+        // Files dropped anywhere on the window are imported.
+        let (dropped, hovering) = ui.ctx().input(|i| {
+            (
+                i.raw.dropped_files.first().map(|f| f.path().to_path_buf()),
+                !i.raw.hovered_files.is_empty(),
+            )
+        });
+        let mut actions = Vec::new();
+        if let Some(path) = dropped {
+            actions.push(Action::Import(path));
+        }
+
+        let shared = Shared {
+            accent: self.accent,
+            accent_hex: &self.accent_hex,
+            data: self.data.as_ref(),
+            backup: self.backup.as_ref(),
+            last_import: self.last_import.as_ref(),
+            busy: self.job.as_ref().map(|(_, l)| l.as_str()),
+            files_hovered: hovering,
+        };
+        let page = self.page;
+        let flash = self.flash.clone();
+        let view = &mut self.view;
+
+        egui::Panel::left("sidebar")
+            .exact_size(248.0)
+            .resizable(false)
+            .frame(
+                Frame::new()
+                    .fill(SIDEBAR)
+                    .inner_margin(Margin::symmetric(16, 28)),
+            )
+            .show(ui, |ui| {
+                let r = ui.max_rect();
+                ui.painter().vline(
+                    r.right() + 16.0,
+                    r.y_range().expand(28.0),
+                    Stroke::new(1.0, theme::BORDER),
+                );
+                sidebar(ui, page, shared.accent, &mut actions);
+            });
+
+        egui::CentralPanel::default()
+            .frame(Frame::new().fill(BG))
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt(("main", page.key()))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        Frame::new()
+                            .inner_margin(Margin {
+                                left: 40,
+                                right: 40,
+                                top: 32,
+                                bottom: 32,
+                            })
+                            .show(ui, |ui| {
+                                ui.set_min_width(ui.available_width());
+                                ui.spacing_mut().item_spacing.y = 28.0;
+                                page_header(ui, page, &shared, &mut actions);
+                                if let Some(f) = &flash {
+                                    flash_banner(ui, f, &mut actions);
+                                }
+                                if let Some(label) = shared.busy {
+                                    ui.horizontal(|ui| {
+                                        ui.spinner();
+                                        ui.label(RichText::new(label).color(TEXT_3));
+                                    });
+                                }
+                                match page {
+                                    Page::Home => {
+                                        pages::home::show(ui, &shared, view, &mut actions)
+                                    }
+                                    Page::Library => {
+                                        pages::library::show(ui, &shared, view, &mut actions)
+                                    }
+                                    Page::Prep => {
+                                        pages::prep::show(ui, &shared, view, &mut actions)
+                                    }
+                                    other => pages::placeholder::show(ui, other),
+                                }
+                            });
+                    });
+            });
+
+        for action in actions {
+            self.apply(action);
+        }
+    }
+
+    pub(crate) fn apply(&mut self, action: Action) {
+        match action {
+            Action::Go(p) => self.page = p,
+            Action::ChooseFile => {
+                let picked = rfd::FileDialog::new()
+                    .set_title("Choose your rekordbox XML export")
+                    .add_filter("rekordbox XML", &["xml"])
+                    .add_filter("All files", &["*"])
+                    .pick_file();
+                if let Some(p) = picked {
+                    self.apply(Action::Import(p));
+                }
+            }
+            Action::Import(p) => {
+                if self.job.is_none() {
+                    self.view.path_input = p.display().to_string();
+                    self.flash = None;
+                    self.start_job(Job::Import(p));
+                }
+            }
+            Action::Reload => {
+                if self.job.is_none() {
+                    self.flash = None;
+                    self.start_job(Job::Reload);
+                }
+            }
+            Action::ConfirmBackup => match self.ws.db().and_then(|db| db.confirm_backup()) {
+                Ok(()) => {
+                    self.flash = Some(Flash::Notice("Backup confirmed for today.".into()));
+                    self.refresh_settings();
+                }
+                Err(e) => self.flash = Some(Flash::Error(e.to_string())),
+            },
+            Action::SetAccent(hex) => match self.ws.db().and_then(|db| db.set_accent(&hex)) {
+                Ok(()) => {
+                    self.accent = theme::parse_hex(&hex);
+                    self.accent_hex = hex;
+                    theme::apply_style(&self.ctx, self.accent);
+                }
+                Err(e) => self.flash = Some(Flash::Error(e.to_string())),
+            },
+            Action::Ignore(kind, id) => {
+                let res = self.ws.db().and_then(|db| {
+                    db.ignore_finding(kind.code(), &id)?;
+                    db.ignored_findings()
+                });
+                self.update_ignored(res);
+            }
+            Action::Restore(kind, id) => {
+                let res = self.ws.db().and_then(|db| {
+                    db.unignore_finding(kind.code(), &id)?;
+                    db.ignored_findings()
+                });
+                self.update_ignored(res);
+            }
+            Action::ExportCsv => self.export_csv(),
+            Action::DismissFlash => self.flash = None,
+        }
+    }
+
+    fn update_ignored(
+        &mut self,
+        res: dj_core::Result<std::collections::HashSet<(String, String)>>,
+    ) {
+        match res {
+            Ok(set) => {
+                if let Some(d) = &mut self.data {
+                    d.check.apply_ignored(&set);
+                }
+            }
+            Err(e) => self.flash = Some(Flash::Error(e.to_string())),
+        }
+    }
+
+    fn export_csv(&mut self) {
+        let Some(data) = &self.data else { return };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Export library check as CSV")
+            .set_file_name("library-check.csv")
+            .add_filter("CSV", &["csv"])
+            .save_file()
+        else {
+            return;
+        };
+        self.flash = Some(match write_csv(data, self.view.lib_group, &path) {
+            Ok(()) => Flash::Notice(format!("Saved {}", path.display())),
+            Err(e) => Flash::Error(e),
+        });
+    }
+}
+
+impl eframe::App for KovarApp {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.draw(ui);
+    }
+}
+
+/// Writes the active findings (optionally one group) as CSV.
+pub fn write_csv(
+    data: &Loaded,
+    group: Option<IssueGroup>,
+    path: &std::path::Path,
+) -> Result<(), String> {
+    let kinds: Option<Vec<IssueKind>> = group.map(|g| {
+        IssueKind::ALL
+            .into_iter()
+            .filter(|k| k.group() == g)
+            .collect()
+    });
+    let file = std::fs::File::create(path)
+        .map_err(|e| format!("Could not create {}: {e}", path.display()))?;
+    data.check
+        .write_csv(file, kinds.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+/// Loads (or imports) the collection and runs every check. Runs on a worker thread.
+fn compute(ws: &Workspace, job: Job, check_files: bool) -> dj_core::Result<Loaded> {
+    let (path, lib) = match job {
+        Job::Import(p) => {
+            let lib = ws.import(&p)?;
+            (ws.xml_path()?, lib)
+        }
+        Job::Reload => ws.load_library()?,
+    };
+    let config = ws.config()?;
+    let check = ws.check(
+        &lib,
+        &CheckOptions {
+            config: config.check,
+            check_files,
+        },
+    )?;
+    let prep = prep::run(&lib, &config.prep);
+    let summary = summary::summarize(&lib);
+    Ok(Loaded {
+        path,
+        summary,
+        check,
+        prep,
+    })
+}
+
+fn sidebar(ui: &mut Ui, active: Page, accent: Color32, actions: &mut Vec<Action>) {
+    ui.spacing_mut().item_spacing.y = 4.0;
+    ui.horizontal(|ui| {
+        ui.add_space(12.0);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            if widgets::logo(ui, accent)
+                .interact(Sense::click())
+                .on_hover_text("Home")
+                .clicked()
+            {
+                actions.push(Action::Go(Page::Home));
+            }
+        });
+    });
+    ui.add_space(24.0);
+    for item in &NAV {
+        match item {
+            Nav::Heading(h) => {
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new(*h)
+                            .font(theme::body(11.0))
+                            .extra_letter_spacing(2.75)
+                            .color(theme::LABEL),
+                    );
+                });
+                ui.add_space(2.0);
+            }
+            Nav::Link(p) => {
+                if nav_item(ui, p.label(), *p == active, accent).clicked() {
+                    actions.push(Action::Go(*p));
+                }
+            }
+        }
+    }
+}
+
+fn nav_item(ui: &mut Ui, label: &str, active: bool, accent: Color32) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 36.0), Sense::click());
+    let painter = ui.painter();
+    if active || resp.hovered() {
+        painter.rect_filled(rect, CornerRadius::same(6), SURFACE_2);
+    }
+    if active {
+        let bar = egui::Rect::from_min_size(rect.min, Vec2::new(3.0, rect.height()));
+        painter.rect_filled(
+            bar,
+            CornerRadius {
+                nw: 6,
+                sw: 6,
+                ne: 0,
+                se: 0,
+            },
+            accent,
+        );
+    }
+    let color = if active || resp.hovered() {
+        TEXT
+    } else {
+        TEXT_3
+    };
+    painter.text(
+        Pos2::new(rect.left() + 12.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        theme::body(14.0),
+        color,
+    );
+    if resp.has_focus() {
+        painter.rect_stroke(
+            rect.expand(2.0),
+            CornerRadius::same(8),
+            Stroke::new(2.0, accent),
+            egui::StrokeKind::Outside,
+        );
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    resp.widget_info(|| WidgetInfo::selected(Role::Link, true, active, label));
+    resp
+}
+
+fn page_header(ui: &mut Ui, page: Page, shared: &Shared<'_>, actions: &mut Vec<Action>) {
+    ui.horizontal_wrapped(|ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(
+                RichText::new(page.label())
+                    .font(theme::heading(40.0))
+                    .extra_letter_spacing(0.8)
+                    .color(TEXT),
+            );
+            ui.label(
+                RichText::new(page.subtitle())
+                    .font(theme::body(15.0))
+                    .color(TEXT_3),
+            );
+        });
+        ui.with_layout(Layout::right_to_left(Align::Max), |ui| {
+            if page == Page::Library
+                && widgets::secondary_button(ui, shared.accent, "Import new export").clicked()
+            {
+                actions.push(Action::Go(Page::Home));
+            }
+        });
+    });
+}
+
+fn flash_banner(ui: &mut Ui, flash: &Flash, actions: &mut Vec<Action>) {
+    let (color, label, text) = match flash {
+        Flash::Notice(t) => (theme::BORDER_STRONG, None, t),
+        Flash::Error(t) => (theme::WARNING, Some("Error"), t),
+    };
+    Frame::new()
+        .fill(SURFACE_2)
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin {
+            left: 16,
+            right: 12,
+            top: 12,
+            bottom: 12,
+        })
+        .show(ui, |ui| {
+            let r = ui.max_rect();
+            ui.painter().rect_filled(
+                egui::Rect::from_min_size(
+                    Pos2::new(r.left() - 16.0, r.top() - 12.0),
+                    Vec2::new(4.0, r.height() + 24.0),
+                ),
+                CornerRadius::ZERO,
+                color,
+            );
+            ui.set_min_width(ui.available_width());
+            ui.horizontal(|ui| {
+                if let Some(l) = label {
+                    ui.label(
+                        RichText::new(l)
+                            .font(theme::mono(13.0))
+                            .color(theme::WARNING),
+                    );
+                }
+                ui.add(egui::Label::new(RichText::new(text).color(theme::TEXT_2)).wrap());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if widgets::link_button(ui, "Dismiss").clicked() {
+                        actions.push(Action::DismissFlash);
+                    }
+                });
+            });
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn fixture() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("tests")
+            .join("fixtures")
+            .join("rekordbox_sample.xml")
+    }
+
+    fn frame(ctx: &egui::Context, app: &mut KovarApp) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                Pos2::ZERO,
+                Vec2::new(1360.0, 900.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+        // Tessellate like a real frame, then drop the texture updates on purpose.
+        let _ = ctx.tessellate(std::mem::take(&mut out.shapes), out.pixels_per_point);
+        out.textures_delta.clear();
+    }
+
+    fn app_in(dir: &Path) -> (egui::Context, KovarApp) {
+        let ctx = egui::Context::default();
+        let app = KovarApp::new(&ctx, Workspace::in_dir(dir));
+        (ctx, app)
+    }
+
+    #[test]
+    fn page_keys_round_trip() {
+        for p in Page::ALL {
+            assert_eq!(Page::from_key(p.key()), Some(p));
+        }
+        assert_eq!(Page::from_key("LIBRARY"), Some(Page::Library));
+        assert_eq!(Page::from_key("nope"), None);
+    }
+
+    #[test]
+    fn every_page_renders_without_a_collection() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        for page in Page::ALL {
+            app.page = page;
+            frame(&ctx, &mut app);
+            frame(&ctx, &mut app);
+        }
+        assert!(app.flash.is_none(), "{:?}", app.flash);
+    }
+
+    #[test]
+    fn import_then_render_every_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        app.apply(Action::Import(fixture()));
+        app.wait_for_job();
+        assert!(
+            matches!(app.flash, Some(Flash::Notice(_))),
+            "{:?}",
+            app.flash
+        );
+        let data = app.data.as_ref().unwrap();
+        assert_eq!(data.summary.tracks, 37);
+
+        for page in Page::ALL {
+            app.page = page;
+            frame(&ctx, &mut app);
+        }
+        // Filters and paging on the data pages.
+        app.page = Page::Library;
+        for g in IssueGroup::ALL {
+            app.view.lib_group = Some(g);
+            frame(&ctx, &mut app);
+        }
+        app.view.lib_show_ignored = true;
+        frame(&ctx, &mut app);
+        app.page = Page::Prep;
+        for f in [
+            PrepFilter::All,
+            PrepFilter::Complete,
+            PrepFilter::Incomplete,
+        ] {
+            app.view.prep_filter = f;
+            frame(&ctx, &mut app);
+        }
+        app.view.prep_search = "stahl".into();
+        frame(&ctx, &mut app);
+    }
+
+    #[test]
+    fn a_new_app_reloads_the_last_export() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let (_ctx, mut app) = app_in(dir.path());
+            app.apply(Action::Import(fixture()));
+            app.wait_for_job();
+        }
+        let (_ctx, mut app) = app_in(dir.path());
+        app.wait_for_job();
+        assert_eq!(app.data.as_ref().map(|d| d.summary.tracks), Some(37));
+        // A plain reload shows no notice; only imports do.
+        assert!(app.flash.is_none());
+    }
+
+    #[test]
+    fn ignore_and_restore_persist() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_ctx, mut app) = app_in(dir.path());
+        app.view.lib_check_files = false;
+        app.apply(Action::Import(fixture()));
+        app.wait_for_job();
+        let count = |app: &KovarApp| {
+            app.data
+                .as_ref()
+                .unwrap()
+                .check
+                .count(IssueKind::LowBitrate)
+        };
+        assert_eq!(count(&app), 3);
+        app.apply(Action::Ignore(IssueKind::LowBitrate, "8".into()));
+        assert_eq!(count(&app), 2);
+        assert_eq!(app.ws.db().unwrap().ignored_findings().unwrap().len(), 1);
+        app.apply(Action::Restore(IssueKind::LowBitrate, "8".into()));
+        assert_eq!(count(&app), 3);
+    }
+
+    #[test]
+    fn broken_file_shows_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad = dir.path().join("broken.xml");
+        std::fs::write(&bad, "<DJ_PLAYLISTS><COLLECTION><TRACK").unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        app.apply(Action::Import(bad));
+        app.wait_for_job();
+        match &app.flash {
+            Some(Flash::Error(m)) => assert!(m.contains("damaged"), "{m}"),
+            other => panic!("expected an error, got {other:?}"),
+        }
+        assert!(app.data.is_none());
+        frame(&ctx, &mut app);
+    }
+
+    #[test]
+    fn accent_and_backup_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_ctx, mut app) = app_in(dir.path());
+        app.apply(Action::SetAccent("#3DD6FF".into()));
+        assert_eq!(app.accent_hex, "#3DD6FF");
+        app.apply(Action::ConfirmBackup);
+        let (_ctx2, app2) = app_in(dir.path());
+        assert_eq!(app2.accent_hex, "#3DD6FF");
+        assert_eq!(app2.backup.as_ref().and_then(|b| b.days_since), Some(0));
+    }
+
+    #[test]
+    fn csv_export_respects_the_group_filter() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_ctx, mut app) = app_in(dir.path());
+        app.view.lib_check_files = false;
+        app.apply(Action::Import(fixture()));
+        app.wait_for_job();
+        let out = dir.path().join("out.csv");
+        write_csv(
+            app.data.as_ref().unwrap(),
+            Some(IssueGroup::LowQuality),
+            &out,
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(&out).unwrap();
+        assert_eq!(text.lines().count(), 4);
+    }
+}

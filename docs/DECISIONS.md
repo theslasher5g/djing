@@ -1,0 +1,91 @@
+# Decisions
+
+Decisions made while building, with the reason. Newest phase at the bottom of each section.
+
+## Requirements and scope
+
+- **Two prompts.** The first brief (German) asked for a Swiss-German web UI. It was replaced by `PROMPT.md`
+  (English UI, KØVAR design in `design-reference/`). `PROMPT.md` is followed; all UI text, CLI output,
+  errors, code and docs are English.
+- **Desktop app instead of a web interface.** On request, the toolbox is a native app built with
+  `cargo build --release` (`kovar.exe`), not an axum web server. `PROMPT.md` items about axum, templates and
+  `127.0.0.1` are therefore replaced: there is no server and no open network port at all. The `web` crate became
+  `crates/app`.
+- **GUI toolkit: egui/eframe.** Pure Rust, one self-contained `.exe`, no WebView or browser needed, works offline,
+  builds on Windows, Linux and macOS. The design is rebuilt with egui painting and an egui theme from the
+  `DESIGN.md` tokens. Alternatives: Tauri (would reuse HTML/CSS but is a web UI in a window and needs WebView2 and
+  extra tooling), Slint/iced (smaller ecosystems for tables and custom drawing).
+- **Renderer.** wgpu first (DirectX 12/Vulkan/Metal); if no suitable GPU driver exists, the app restarts with
+  OpenGL (glow). This keeps it working in VMs and on old drivers.
+- **Charts** (later phases) will be drawn with egui's painter as vector shapes following `DESIGN.md`
+  (instead of server-side SVG).
+
+## Data and storage
+
+- **Crate names.** `core` would clash with Rust's built-in `core` crate, so the package is `dj-core`
+  (folder `crates/core`). CLI package `dj-cli` with binary `dj`, app package `kovar-app` with binary `kovar`.
+- **Where `dj.db` lives.** CLI and app share one database. Order: `KOVAR_HOME` env var; current folder if it
+  holds `dj.db`; the nearest folder above the program that holds `dj.db` or the workspace `Cargo.toml` (so a
+  double-clicked `target\release\kovar.exe` uses the project folder); otherwise the current folder.
+  `dj --db <file>` overrides it. `dj.toml` sits next to `dj.db`.
+- **The export is not copied.** Import stores the absolute path of the XML in `dj.db` and reads it again on each
+  start (20,000 tracks take about 0.2 s in a release build). Re-exporting to the same path and clicking
+  *Read again* picks up changes. The file is only read.
+- **Migrations** are SQL files in `migrations/`, embedded at compile time, version in `PRAGMA user_version`.
+- **Dates** (backup reminder) use SQLite's `date('now','localtime')`, so no date crate is needed.
+- **Ignored findings** are stored as (kind code, rekordbox TrackID). TrackIDs are stable inside one rekordbox
+  library, so ignores survive re-imports. They are hidden from tiles, table and CSV unless *Show ignored* is on.
+- **Accent color** is stored in `dj.db` (`settings.accent`). Only the four design colors are accepted.
+
+## rekordbox XML (assumptions, NOT yet checked against a real export)
+
+No real export was in `samples/`, so everything below comes from the brief and public knowledge of the format
+and is tested only against the synthetic fixture. Please put a real export in `samples/` so it can be verified.
+
+- Structure `DJ_PLAYLISTS/COLLECTION/TRACK` with attributes; `POSITION_MARK` children; playlists as nested
+  `NODE` under `PLAYLISTS` with a top node named `ROOT`; `Type="0"` folder, `Type="1"` playlist.
+- `KeyType="0"`: playlist entries reference `TrackID`; `KeyType="1"`: they reference `Location`. Both supported.
+- `POSITION_MARK`: `Num="-1"` memory cue, `Num` 0–7 hot cue A–H; `Type="4"` loop (with `End`). Colors in
+  `Red`/`Green`/`Blue`.
+- `Location` is a percent-encoded URL: `file://localhost/C:/…` on Windows, `file://localhost/Users/…` on macOS.
+- `Rating` is 0/51/102/153/204/255 for 0–5 stars. `TotalTime` is seconds, `BitRate` kbit/s.
+- `Tonality` may be classic (`Am`, `F#m`, `Db`), Camelot (`8A`) or Open Key (`1m`); all are normalized to Camelot.
+- All attributes are read as text and converted one by one, so a bad value in one track becomes "missing"
+  instead of failing the import. Unknown attributes and elements are ignored. A duplicate TrackID keeps the first
+  entry and adds a note.
+- MP3 detection uses `Kind` containing "mp3" (also covers localized names like "MP3-Datei") or the file extension.
+
+## Library Check
+
+- **Six tiles, eight checks.** The mock-up has six tiles. "No key / BPM" counts both missing key and BPM 0;
+  "Missing tags" counts missing artist and missing genre. Pills keep the specific problem ("No key", "BPM 0").
+- **Duplicates**: same normalized title and artist, lengths within 2 s (configurable). Normalizing: lowercase,
+  accents removed, punctuation ignored, "(Original Mix)" dropped, artists split at `&`, `,`, `feat.`, `x`, `vs`
+  and sorted. Tracks without a length match on title and artist alone. Groups chain neighbours (100 s, 101.5 s,
+  103 s form one group).
+- **Low quality** only applies to MP3 (default limit 256 kbit/s, `[check] min_bitrate_mp3` in `dj.toml`).
+- **File check** can be turned off (exports from another computer would otherwise flag every track).
+- Without a filter, the tile with the most findings gets the accent border; *File missing* always uses the
+  warning color, never the accent.
+- Long lists show 200 rows at a time with *Show more*; the CSV always holds all active findings of the filter.
+
+## Track Prep
+
+- A cue counts for a role if its name contains a keyword as a whole word (keywords of 4+ letters also match the
+  start of a word, e.g. "Intro2"), or if its color is within RGB distance 40 of a configured color. Names win
+  over colors. Defaults: intro `intro/start/in/mix in` + green `#28E214`, break `break/breakdown/bd/build` + blue
+  `#305AFF`, drop `drop/main/peak` + red `#E62828`, outro `outro/end/out/mix out` + orange `#E0641B`.
+  The colors are the usual rekordbox hot cue colors but are unchecked against a real export. Change in `dj.toml`.
+- The progress bar shows the share of **fully** prepared tracks (as in the mock-up text); the share of all cue
+  roles set is shown below it.
+- Incomplete tracks are sorted with the most finished first.
+
+## App layout
+
+- Minimum window size 960 × 640. The design's "sidebar stacks above content on narrow windows" is not needed in
+  a desktop window with a minimum size.
+- Keyboard focus shows a 2 px accent outline; custom widgets report names and states to screen readers
+  (AccessKit). Status dots have hover text, a legend and an "n / 4" count. There is no animation.
+- Pages of later phases show a styled "Coming in a later phase" empty state.
+- Windows release builds hide the console window (`windows_subsystem = "windows"`). The window icon is drawn in
+  code; an `.exe` file icon would need a resource build step and is left out for now.

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KØVAR Toolbox Track Prep</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}a{color:inherit;text-decoration:none}
+.app{min-height:900px;display:flex;flex-wrap:wrap;background:#0B0B0C;color:#F2F1EC;font-family:'Space Grotesk',system-ui,sans-serif}
+.side{flex:0 0 248px;background:#101012;border-right:1px solid #2A2A2E}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:28px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{margin:0;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:40px;letter-spacing:.02em}
+.sub{margin:6px 0 0;font-size:15px;color:#B5B5B0}
+.tag{padding:6px 12px;border:1px solid #2A2A2E;border-radius:999px;font-size:12px;letter-spacing:.12em;color:#B5B5B0}
+.card{box-sizing:border-box;padding:24px;background:#141416;border:1px solid #2A2A2E;border-radius:10px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.lbl{font-size:12px;letter-spacing:.25em;color:#8A8A86;text-transform:uppercase}
+.mono{font-family:'JetBrains Mono',monospace}
+.tr{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,64px) 70px;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid #222226;font-size:14px}
+.th{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,64px) 70px;gap:12px;padding:14px 0;font-size:11px;letter-spacing:.2em;color:#8A8A86;border-bottom:1px solid #2A2A2E;text-transform:uppercase}
+.bar{height:8px;border-radius:4px;background:#2A2A2E}
+.on{justify-self:start;width:14px;height:14px;border-radius:7px}
+.off{justify-self:start;width:14px;height:14px;box-sizing:border-box;border-radius:7px;border:2px solid #5A5A5E}
+.fc{padding:8px 14px;border-radius:999px;border:1px solid #2A2A2E;font-size:13px;color:#B5B5B0}
+</style>
+</helmet>
+<div class="app">
+  <div class="side"><dc-import name="Sidebar" active="prep" accent="{{accent}}" hint-size="248px,900px"></dc-import></div>
+  <main class="main">
+    <header class="hd"><div><h1>Track Prep</h1><p class="sub">See which tracks have intro, break, drop and outro cues set.</p></div><span class="tag">SAMPLE DATA</span></header>
+    <section class="card">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px"><div class="lbl">Collection progress</div><div class="mono" style="font-size: 14px; color: #D8D7D2">774 of 1,248 tracks fully prepared · 62 %</div></div>
+      <div class="bar"><div style="width: 62%; height: 8px; border-radius: 4px; background: {{accent}}"></div></div>
+    </section>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+      <span class="fc" style="border-color: {{accent}}; color: {{accent}}">Incomplete</span><span class="fc">All</span><span class="fc">Complete</span>
+      <span style="margin-left: auto; display: flex; gap: 16px; font-size: 13px; color: #B5B5B0"><span style="display: flex; align-items: center; gap: 8px"><span class="on" style="background: {{accent}}"></span>Cue set</span><span style="display: flex; align-items: center; gap: 8px"><span class="off"></span>Missing</span></span>
+    </div>
+    <section class="card" style="padding: 8px 24px 16px; gap: 0; overflow-x: auto">
+      <div style="min-width: 600px">
+        <div class="th"><span>Track</span><span>Intro</span><span>Break</span><span>Drop</span><span>Outro</span><span>Done</span></div>
+        <div class="tr"><span>Nullpunkt</span><span class="on" style="background: {{accent}}"></span><span class="off"></span><span class="on" style="background: {{accent}}"></span><span class="off"></span><span class="mono">2 / 4</span></div>
+        <div class="tr"><span>Betonraum</span><span class="on" style="background: {{accent}}"></span><span class="on" style="background: {{accent}}"></span><span class="on" style="background: {{accent}}"></span><span class="off"></span><span class="mono">3 / 4</span></div>
+        <div class="tr"><span>Nachtschicht</span><span class="off"></span><span class="off"></span><span class="on" style="background: {{accent}}"></span><span class="off"></span><span class="mono">1 / 4</span></div>
+        <div class="tr"><span>Stahlwerk</span><span class="on" style="background: {{accent}}"></span><span class="on" style="background: {{accent}}"></span><span class="off"></span><span class="on" style="background: {{accent}}"></span><span class="mono">3 / 4</span></div>
+        <div class="tr"><span>Rotorblatt</span><span class="off"></span><span class="off"></span><span class="off"></span><span class="off"></span><span class="mono">0 / 4</span></div>
+        <div class="tr"><span>Hochofen</span><span class="on" style="background: {{accent}}"></span><span class="off"></span><span class="on" style="background: {{accent}}"></span><span class="on" style="background: {{accent}}"></span><span class="mono">3 / 4</span></div>
+        <div class="tr" style="border-bottom: 0"><span>Flutlicht</span><span class="on" style="background: {{accent}}"></span><span class="on" style="background: {{accent}}"></span><span class="off"></span><span class="off"></span><span class="mono">2 / 4</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF3D6E","options":["#FF3D6E","#C6FF3D","#3DD6FF","#FFB020"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { accent: this.props.accent ?? '#FF3D6E' }; }
+}
+</script>
+</body>
+</html>

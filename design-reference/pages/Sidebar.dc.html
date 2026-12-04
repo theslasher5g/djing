@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar navigation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+.nl:hover{background:#1B1B1E;color:#F2F1EC}
+</style>
+</helmet>
+<div style="width: 248px; box-sizing: border-box; padding: 28px 16px; background: #101012; display: flex; flex-direction: column; gap: 28px; font-family: 'Space Grotesk', system-ui, sans-serif; color: #F2F1EC">
+  <div style="padding: 0 12px; font-family: 'Archivo Black', sans-serif; font-size: 22px; letter-spacing: 0.06em">K<span style="color: {{accent}}">Ø</span>VAR<span style="display: block; margin-top: 4px; font-family: 'Space Grotesk', sans-serif; font-size: 11px; letter-spacing: 0.3em; color: #9A9A9A">TOOLBOX</span></div>
+  <nav style="display: flex; flex-direction: column; gap: 4px">
+    <sc-for list="{{items}}" as="item" hint-placeholder-count="20">
+      <sc-if value="{{item.isHeading}}" hint-placeholder-val="{{false}}"><div style="padding: 18px 12px 6px; font-size: 11px; letter-spacing: 0.25em; color: #8A8A86">{{item.label}}</div></sc-if>
+      <sc-if value="{{item.isActive}}" hint-placeholder-val="{{false}}"><a href="{{item.href}}" style="display: block; padding: 9px 12px; border-radius: 6px; font-size: 14px; background: #1B1B1E; color: #F2F1EC; box-shadow: inset 3px 0 0 {{accent}}">{{item.label}}</a></sc-if>
+      <sc-if value="{{item.isPlain}}" hint-placeholder-val="{{true}}"><a class="nl" href="{{item.href}}" style="display: block; padding: 9px 12px; border-radius: 6px; font-size: 14px; color: #B5B5B0">{{item.label}}</a></sc-if>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"text","default":"finder"},"accent":{"editor":null,"default":"#FF3D6E"},"$preview":{"width":248,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'finder';
+    const raw = [
+      ['link', 'Home', 'Home.dc.html', 'home'],
+      ['head', 'SETS'],
+      ['link', 'Track Finder', 'Main.dc.html', 'finder'],
+      ['link', 'Set Planner', 'SetPlanner.dc.html', 'planner'],
+      ['link', 'Auto Sorter', 'AutoSorter.dc.html', 'sorter'],
+      ['link', 'Bridge Builder', 'Bridge.dc.html', 'bridge'],
+      ['head', 'LIBRARY'],
+      ['link', 'Library Check', 'Library.dc.html', 'library'],
+      ['link', 'Track Prep', 'TrackPrep.dc.html', 'prep'],
+      ['link', 'Wishlist', 'Wishlist.dc.html', 'wishlist'],
+      ['head', 'RECORDINGS'],
+      ['link', 'Set Report', 'SetReport.dc.html', 'report'],
+      ['link', 'Tracklist', 'Tracklist.dc.html', 'tracklist'],
+      ['link', 'Loudness Check', 'Loudness.dc.html', 'loudness'],
+      ['head', 'MORE'],
+      ['link', 'Practice Log', 'Practice.dc.html', 'practice'],
+      ['link', 'Gig Checklists', 'GigChecklist.dc.html', 'gig'],
+      ['link', 'Calculators', 'Calculators.dc.html', 'calc'],
+      ['link', 'Reels', 'Reels.dc.html', 'reels']
+    ];
+    const items = raw.map((r) => ({
+      isHeading: r[0] === 'head',
+      isActive: r[0] === 'link' && r[3] === active,
+      isPlain: r[0] === 'link' && r[3] !== active,
+      label: r[1],
+      href: r[2] || '#'
+    }));
+    return { items, accent: this.props.accent ?? '#FF3D6E' };
+  }
+}
+</script>
+</body>
+</html>

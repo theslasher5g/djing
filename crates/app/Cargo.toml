@@ -1,0 +1,18 @@
+[package]
+name = "kovar-app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+dj-core = { version = "0.1.0", path = "../core" }
+eframe = { version = "0.38.0", features = ["glow"] }
+rfd = "0.18.0"
+
+[[bin]]
+name = "kovar"
+path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3.27.0"

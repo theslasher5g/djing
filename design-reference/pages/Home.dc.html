@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KØVAR Toolbox Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}a{color:inherit;text-decoration:none}
+.app{min-height:900px;display:flex;flex-wrap:wrap;background:#0B0B0C;color:#F2F1EC;font-family:'Space Grotesk',system-ui,sans-serif}
+.side{flex:0 0 248px;background:#101012;border-right:1px solid #2A2A2E}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:28px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{margin:0;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:40px;letter-spacing:.02em}
+.sub{margin:6px 0 0;font-size:15px;color:#B5B5B0}
+.tag{padding:6px 12px;border:1px solid #2A2A2E;border-radius:999px;font-size:12px;letter-spacing:.12em;color:#B5B5B0}
+.card{box-sizing:border-box;padding:24px;background:#141416;border:1px solid #2A2A2E;border-radius:10px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.lbl{font-size:12px;letter-spacing:.25em;color:#8A8A86;text-transform:uppercase}
+.mono{font-family:'JetBrains Mono',monospace}
+.btn{display:inline-block;padding:10px 16px;border-radius:8px;font-weight:500;font-size:14px;text-align:center}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;align-items:start}
+.mut{color:#9A9A9A;font-size:13px}
+.bar{height:6px;border-radius:3px;background:#2A2A2E}
+</style>
+</helmet>
+<div class="app">
+  <div class="side"><dc-import name="Sidebar" active="home" accent="{{accent}}" hint-size="248px,900px"></dc-import></div>
+  <main class="main">
+    <header class="hd"><div><h1>Home</h1><p class="sub">Import your rekordbox export and see what is in your collection.</p></div><span class="tag">SAMPLE DATA</span></header>
+    <section class="card" style="align-items: center; justify-content: center; padding: 48px 24px; border-style: dashed; border-color: #5A5A5E; text-align: center">
+      <div style="font-family: 'Archivo Black', sans-serif; font-size: 24px">Drop your rekordbox XML here</div>
+      <div class="mut">The file stays on this computer. Nothing is uploaded.</div>
+      <a href="#" class="btn" style="background: {{accent}}; color: #0B0B0C">Choose file</a>
+    </section>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px">
+      <div class="card" style="gap: 6px; padding: 18px 20px"><div class="lbl">Tracks</div><div style="font-family: 'Archivo Black', sans-serif; font-size: 36px">1,248</div></div>
+      <div class="card" style="gap: 6px; padding: 18px 20px"><div class="lbl">Playlists</div><div style="font-family: 'Archivo Black', sans-serif; font-size: 36px">24</div></div>
+      <div class="card" style="gap: 6px; padding: 18px 20px"><div class="lbl">BPM range</div><div style="font-family: 'Archivo Black', sans-serif; font-size: 36px">122–152</div></div>
+      <div class="card" style="gap: 6px; padding: 18px 20px"><div class="lbl">Most common key</div><div style="font-family: 'Archivo Black', sans-serif; font-size: 36px; color: {{accent}}">8A</div></div>
+    </div>
+    <div class="g2">
+      <section class="card">
+        <div class="lbl">Backup reminder</div>
+        <div style="font-size: 16px">Last backup confirmed 12 days ago</div>
+        <div><div class="bar"><div style="width: 86%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div><div class="mut" style="margin-top: 8px">Reminder in 2 days</div></div>
+        <a href="#" class="btn" style="border: 1px solid {{accent}}; color: {{accent}}; align-self: flex-start">I made a backup today</a>
+      </section>
+      <section class="card">
+        <div class="lbl">Start here</div>
+        <a href="Main.dc.html" style="padding: 12px 14px; border-radius: 8px; background: #1B1B1E; font-size: 15px">Find the next track</a>
+        <a href="SetPlanner.dc.html" style="padding: 12px 14px; border-radius: 8px; background: #1B1B1E; font-size: 15px">Plan a set</a>
+        <a href="Library.dc.html" style="padding: 12px 14px; border-radius: 8px; background: #1B1B1E; font-size: 15px">Check my library</a>
+        <a href="Loudness.dc.html" style="padding: 12px 14px; border-radius: 8px; background: #1B1B1E; font-size: 15px">Check a recording</a>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF3D6E","options":["#FF3D6E","#C6FF3D","#3DD6FF","#FFB020"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { accent: this.props.accent ?? '#FF3D6E' }; }
+}
+</script>
+</body>
+</html>

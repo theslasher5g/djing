@@ -1,0 +1,8 @@
+/target
+# Personal data: database and config stay on your computer.
+/dj.db
+/dj.db-*
+/dj.toml
+# Your real exports and recordings.
+/samples/*
+!/samples/README.txt

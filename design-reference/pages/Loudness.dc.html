@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KØVAR Toolbox Loudness Check</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}a{color:inherit;text-decoration:none}
+.app{min-height:1000px;display:flex;flex-wrap:wrap;background:#0B0B0C;color:#F2F1EC;font-family:'Space Grotesk',system-ui,sans-serif}
+.side{flex:0 0 248px;background:#101012;border-right:1px solid #2A2A2E}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:28px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{margin:0;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:40px;letter-spacing:.02em}
+.sub{margin:6px 0 0;font-size:15px;color:#B5B5B0}
+.tag{padding:6px 12px;border:1px solid #2A2A2E;border-radius:999px;font-size:12px;letter-spacing:.12em;color:#B5B5B0}
+.card{box-sizing:border-box;padding:24px;background:#141416;border:1px solid #2A2A2E;border-radius:10px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.lbl{font-size:12px;letter-spacing:.2em;color:#B5B5B0;text-transform:uppercase}
+.mono{font-family:'JetBrains Mono',monospace}
+.btn{display:inline-block;padding:10px 16px;border-radius:8px;font-weight:500;font-size:14px;text-align:center}
+.big{font-family:'Archivo Black',sans-serif;font-size:30px}
+.unit{font-size:13px;color:#9A9A9A}
+.tr{display:grid;grid-template-columns:90px minmax(0,1fr) 120px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #222226;font-size:14px}
+</style>
+</helmet>
+<div class="app">
+  <div class="side"><dc-import name="Sidebar" active="loudness" accent="{{accent}}" hint-size="248px,1000px"></dc-import></div>
+  <main class="main">
+    <header class="hd"><div><h1>Loudness Check</h1><p class="sub">Check a WAV recording before you upload it: loudness, peaks and sudden jumps.</p></div><div style="display: flex; gap: 10px; align-items: center"><span class="tag">SAMPLE DATA</span><a href="#" class="btn" style="border: 1px solid {{accent}}; color: {{accent}}">Choose WAV file</a></div></header>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px">
+      <div class="card" style="gap: 6px; padding: 18px 20px"><div class="lbl">Integrated loudness</div><div class="big" style="color: {{accent}}">-8.9</div><div class="unit">LUFS</div></div>
+      <div class="card" style="gap: 6px; padding: 18px 20px"><div class="lbl">Loudness range</div><div class="big">5.2</div><div class="unit">LU</div></div>
+      <div class="card" style="gap: 6px; padding: 18px 20px"><div class="lbl">True peak</div><div class="big">-0.4</div><div class="unit">dBTP</div></div>
+      <div class="card" style="gap: 6px; padding: 18px 20px; border-color: #FFB020"><div class="lbl">Clipping moments</div><div class="big" style="color: #FFB020">2</div><div class="unit">found</div></div>
+    </div>
+    <section class="card" style="border-left: 4px solid {{accent}}"><div class="lbl">Verdict</div><div style="font-size: 17px; line-height: 1.5">Ready to upload with one note: two short clipping moments. Lower the master gain a little in the next recording.</div></section>
+    <section class="card">
+      <div class="lbl">Loudness over time</div>
+      <svg viewBox="0 0 640 200" style="width: 100%; height: auto; display: block" role="img" aria-label="Short-term loudness over a 58 minute recording, mostly between minus 11 and minus 7 LUFS with two peaks.">
+        <g stroke="#2A2A2E"><line x1="40" y1="30" x2="620" y2="30"/><line x1="40" y1="80" x2="620" y2="80"/><line x1="40" y1="130" x2="620" y2="130"/></g>
+        <g fill="#8A8A86" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="end"><text x="32" y="34">-6</text><text x="32" y="84">-10</text><text x="32" y="134">-14</text></g>
+        <polyline fill="none" stroke="{{accent}}" stroke-width="2.5" stroke-linejoin="round" points="40,125 70,110 100,95 130,92 160,88 190,84 220,86 250,80 280,78 310,82 340,72 370,66 400,70 430,64 460,56 490,40 520,52 550,58 580,50 620,62"/>
+        <g fill="none" stroke="#FFB020" stroke-width="3"><circle cx="490" cy="40" r="9"/><circle cx="580" cy="50" r="9"/></g>
+        <g fill="#B5B5B0" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="middle"><text x="40" y="188">0:00</text><text x="330" y="188">29:00</text><text x="620" y="188">58:00</text></g>
+      </svg>
+    </section>
+    <section class="card" style="padding-top: 8px; gap: 0">
+      <div class="lbl" style="padding: 16px 0">Events</div>
+      <div class="tr"><span class="mono">41:12</span><span>Clipping, 3 samples</span><span class="mono" style="color: #FFB020">+0.1 dBFS</span></div>
+      <div class="tr" style="border-bottom: 0"><span class="mono">52:48</span><span>Clipping, 1 sample</span><span class="mono" style="color: #FFB020">+0.0 dBFS</span></div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF3D6E","options":["#FF3D6E","#C6FF3D","#3DD6FF","#FFB020"]},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return { accent: this.props.accent ?? '#FF3D6E' }; }
+}
+</script>
+</body>
+</html>

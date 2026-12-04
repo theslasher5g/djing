@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KØVAR Toolbox Set Planner</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}a{color:inherit;text-decoration:none}
+.app{min-height:1000px;display:flex;flex-wrap:wrap;background:#0B0B0C;color:#F2F1EC;font-family:'Space Grotesk',system-ui,sans-serif}
+.side{flex:0 0 248px;background:#101012;border-right:1px solid #2A2A2E}
+.main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:28px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{margin:0;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:40px;letter-spacing:.02em}
+.sub{margin:6px 0 0;font-size:15px;color:#B5B5B0}
+.tag{padding:6px 12px;border:1px solid #2A2A2E;border-radius:999px;font-size:12px;letter-spacing:.12em;color:#B5B5B0}
+.card{box-sizing:border-box;padding:24px;background:#141416;border:1px solid #2A2A2E;border-radius:10px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.lbl{font-size:12px;letter-spacing:.25em;color:#8A8A86;text-transform:uppercase}
+.mono{font-family:'JetBrains Mono',monospace}
+.btn{display:inline-block;padding:10px 16px;border-radius:8px;font-weight:500;font-size:14px;text-align:center}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:24px;align-items:start}
+.tr{display:grid;grid-template-columns:24px minmax(0,1fr) 44px 40px 32px;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #222226;font-size:14px}
+.wr{padding:11px 8px;margin:0 -8px;background:#1B1B1E;border-left:3px solid #FFB020}
+.n{color:#8A8A86}
+.wn{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:8px;background:#1B1B1E;border-left:4px solid #FFB020;font-size:14px;line-height:1.45;color:#D8D7D2}
+</style>
+</helmet>
+<div class="app">
+  <div class="side"><dc-import name="Sidebar" active="planner" accent="{{accent}}" hint-size="248px,1000px"></dc-import></div>
+  <main class="main">
+    <header class="hd"><div><h1>Set Planner</h1><p class="sub">Tracks in order, energy per track, warnings for jumps.</p></div><div style="display: flex; gap: 10px; align-items: center"><span class="tag">SAMPLE DATA</span><a href="#" class="btn" style="background: {{accent}}; color: #0B0B0C">Save set</a></div></header>
+    <div class="g2">
+      <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+        <section class="card">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px"><div class="lbl">Energy and tempo</div><div style="display: flex; gap: 18px; font-size: 13px; color: #B5B5B0"><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; height: 3px; background: {{accent}}"></span>Energy</span><span style="display: flex; align-items: center; gap: 8px"><span style="width: 18px; border-top: 2px dashed #B5B5B0"></span>BPM</span><span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 5px; border: 2px solid #FFB020; box-sizing: border-box"></span>Warning</span></div></div>
+          <svg viewBox="0 0 640 280" style="width: 100%; height: auto; display: block" role="img" aria-label="Energy curve and BPM over ten tracks. Energy rises from 2 to 5, drops to 2 at track 8, then rises to 5 again.">
+            <g stroke="#2A2A2E"><line x1="40" y1="40" x2="620" y2="40"/><line x1="40" y1="90" x2="620" y2="90"/><line x1="40" y1="140" x2="620" y2="140"/><line x1="40" y1="190" x2="620" y2="190"/><line x1="40" y1="240" x2="620" y2="240"/></g>
+            <g fill="#8A8A86" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="end"><text x="30" y="44">E5</text><text x="30" y="94">E4</text><text x="30" y="144">E3</text><text x="30" y="194">E2</text><text x="30" y="244">E1</text></g>
+            <polyline fill="none" stroke="#B5B5B0" stroke-width="2" stroke-dasharray="6 5" points="50,221.8 110,203.6 170,185.5 230,176.4 290,158.2 350,149.1 410,112.7 470,94.5 530,76.4 590,58.2"/>
+            <polyline fill="none" stroke="{{accent}}" stroke-width="3" stroke-linejoin="round" points="50,190 110,140 170,140 230,90 290,90 350,40 410,40 470,190 530,90 590,40"/>
+            <g fill="{{accent}}"><circle cx="50" cy="190" r="4"/><circle cx="110" cy="140" r="4"/><circle cx="170" cy="140" r="4"/><circle cx="230" cy="90" r="4"/><circle cx="290" cy="90" r="4"/><circle cx="350" cy="40" r="4"/><circle cx="410" cy="40" r="4"/><circle cx="470" cy="190" r="4"/><circle cx="530" cy="90" r="4"/><circle cx="590" cy="40" r="4"/></g>
+            <g fill="none" stroke="#FFB020" stroke-width="3"><circle cx="470" cy="190" r="11"/><circle cx="530" cy="90" r="11"/></g>
+            <g fill="#B5B5B0" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="middle"><text x="50" y="264">1</text><text x="110" y="264">2</text><text x="170" y="264">3</text><text x="230" y="264">4</text><text x="290" y="264">5</text><text x="350" y="264">6</text><text x="410" y="264">7</text><text x="470" y="264">8</text><text x="530" y="264">9</text><text x="590" y="264">10</text></g>
+          </svg>
+        </section>
+        <section class="card">
+          <div class="lbl">Warnings</div>
+          <div class="wn"><span class="mono" style="color: #FFB020">Track 8</span><span>Energy drops by 3 levels. Plan a break or put an energy 4 track before it.</span></div>
+          <div class="wn"><span class="mono" style="color: #FFB020">Track 9</span><span>Key clash: 11A to 4B does not fit. Use a bridge track or change key during a break.</span></div>
+        </section>
+      </div>
+      <section class="card" style="padding: 8px 20px 16px; gap: 0">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 16px 0; border-bottom: 1px solid #2A2A2E"><span class="lbl">Order</span><span class="mono" style="font-size: 13px; color: #B5B5B0">10 tracks · 58 min</span></div>
+        <div class="tr"><span class="mono n">1</span><span>Nullpunkt</span><span class="mono">130</span><span class="mono">7A</span><span class="mono" style="color: {{accent}}">E2</span></div>
+        <div class="tr"><span class="mono n">2</span><span>Betonraum</span><span class="mono">132</span><span class="mono">8A</span><span class="mono" style="color: {{accent}}">E3</span></div>
+        <div class="tr"><span class="mono n">3</span><span>Nachtschicht</span><span class="mono">134</span><span class="mono">8A</span><span class="mono" style="color: {{accent}}">E3</span></div>
+        <div class="tr"><span class="mono n">4</span><span>Stahlwerk</span><span class="mono">135</span><span class="mono">9A</span><span class="mono" style="color: {{accent}}">E4</span></div>
+        <div class="tr"><span class="mono n">5</span><span>Rotorblatt</span><span class="mono">137</span><span class="mono">9A</span><span class="mono" style="color: {{accent}}">E4</span></div>
+        <div class="tr"><span class="mono n">6</span><span>Hochofen</span><span class="mono">138</span><span class="mono">10A</span><span class="mono" style="color: {{accent}}">E5</span></div>
+        <div class="tr"><span class="mono n">7</span><span>Flutlicht</span><span class="mono">142</span><span class="mono">10A</span><span class="mono" style="color: {{accent}}">E5</span></div>
+        <div class="tr wr"><span class="mono" style="color: #FFB020">8</span><span>Schichtwechsel</span><span class="mono">144</span><span class="mono">11A</span><span class="mono" style="color: {{accent}}">E2</span></div>
+        <div class="tr wr"><span class="mono" style="color: #FFB020">9</span><span>Eisenbahn</span><span class="mono">146</span><span class="mono">4B</span><span class="mono" style="color: {{accent}}">E4</span></div>
+        <div class="tr" style="border-bottom: 0"><span class="mono n">10</span><span>Endstation</span><span class="mono">148</span><span class="mono">4B</span><span class="mono" style="color: {{accent}}">E5</span></div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF3D6E","options":["#FF3D6E","#C6FF3D","#3DD6FF","#FFB020"]},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return { accent: this.props.accent ?? '#FF3D6E' }; }
+}
+</script>
+</body>
+</html>
