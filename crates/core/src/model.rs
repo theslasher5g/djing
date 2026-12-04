@@ -194,6 +194,9 @@ pub struct Library {
     pub warnings: Vec<String>,
     #[serde(skip)]
     index: HashMap<String, usize>,
+    /// Simplified "artist title" per track, for search.
+    #[serde(skip)]
+    search_keys: Vec<String>,
 }
 
 impl Library {
@@ -208,12 +211,82 @@ impl Library {
             .enumerate()
             .map(|(i, t)| (t.id.clone(), i))
             .collect();
+        let search_keys = tracks
+            .iter()
+            .map(|t| {
+                crate::text::simplify(&format!(
+                    "{} {}",
+                    t.artist.as_deref().unwrap_or(""),
+                    t.title
+                ))
+            })
+            .collect();
         Self {
             tracks,
             playlists,
             product,
             warnings,
             index,
+            search_keys,
+        }
+    }
+
+    /// Tracks whose artist and title contain every word of `query` (case and accents ignored).
+    /// Titles that start with the query come first. An empty query returns nothing.
+    pub fn search(&self, query: &str, limit: usize) -> Vec<&Track> {
+        let q = crate::text::simplify(query);
+        if q.is_empty() {
+            return Vec::new();
+        }
+        let words: Vec<&str> = q.split(' ').collect();
+        let mut hits: Vec<(bool, usize, &Track)> = self
+            .tracks
+            .iter()
+            .zip(&self.search_keys)
+            .filter(|(_, key)| words.iter().all(|w| key.contains(w)))
+            .map(|(t, key)| {
+                let starts = crate::text::simplify(&t.title).starts_with(&q);
+                (!starts, key.len(), t)
+            })
+            .collect();
+        hits.sort_by_key(|a| (a.0, a.1));
+        hits.into_iter().take(limit).map(|(_, _, t)| t).collect()
+    }
+
+    /// Finds exactly one track by TrackID, "Artist - Title" or search words.
+    pub fn resolve(&self, query: &str) -> crate::Result<&Track> {
+        let q = query.trim();
+        if let Some(t) = self.track(q) {
+            return Ok(t);
+        }
+        let hits = self.search(q, 50);
+        let wanted = crate::text::simplify(q);
+        let exact: Vec<&Track> = hits
+            .iter()
+            .copied()
+            .filter(|t| {
+                crate::text::simplify(&t.display_name()) == wanted
+                    || crate::text::simplify(&t.title) == wanted
+            })
+            .collect();
+        match (hits.len(), exact.len()) {
+            (0, _) => Err(crate::Error::Input(format!(
+                "No track matches \"{q}\". Use a TrackID or words from the artist or title."
+            ))),
+            (1, _) => Ok(hits[0]),
+            (_, 1) => Ok(exact[0]),
+            _ => {
+                let list: Vec<String> = hits
+                    .iter()
+                    .take(8)
+                    .map(|t| format!("  TrackID {}: {}", t.id, t.display_name()))
+                    .collect();
+                Err(crate::Error::Input(format!(
+                    "\"{q}\" matches {} tracks. Be more specific or use the TrackID:\n{}",
+                    hits.len(),
+                    list.join("\n")
+                )))
+            }
         }
     }
 
@@ -268,6 +341,39 @@ mod tests {
         t.kind = None;
         t.path = Some(PathBuf::from("music").join("track.MP3"));
         assert!(t.is_mp3());
+    }
+
+    fn lib() -> Library {
+        let t = |id: &str, artist: &str, title: &str| Track {
+            id: id.into(),
+            artist: Some(artist.into()),
+            title: title.into(),
+            ..Default::default()
+        };
+        Library::new(
+            vec![
+                t("1", "Køvar", "Stahlwerk"),
+                t("2", "Kovar", "Stahlwerk (Extended)"),
+                t("3", "Other", "Betonraum"),
+            ],
+            vec![],
+            None,
+            vec![],
+        )
+    }
+
+    #[test]
+    fn search_and_resolve() {
+        let l = lib();
+        assert_eq!(l.search("stahl", 10).len(), 2);
+        assert_eq!(l.search("kovar stahlwerk ext", 10)[0].id, "2");
+        assert!(l.search("  ", 10).is_empty());
+        assert_eq!(l.resolve("3").unwrap().id, "3");
+        assert_eq!(l.resolve("beton").unwrap().id, "3");
+        assert_eq!(l.resolve("Kovar - Stahlwerk").unwrap().id, "1");
+        let err = l.resolve("stahl").unwrap_err().to_string();
+        assert!(err.contains("matches 2 tracks"), "{err}");
+        assert!(l.resolve("nothing").is_err());
     }
 
     #[test]

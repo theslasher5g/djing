@@ -10,7 +10,8 @@ use clap::{Parser, Subcommand};
 use dj_core::Workspace;
 use dj_core::check::{CheckOptions, IssueKind};
 use dj_core::config::Config;
-use dj_core::{prep, summary};
+use dj_core::{Library, Track, bridge, finder, planner, prep, sorter, summary};
+use std::collections::{HashMap, HashSet};
 
 #[derive(Parser)]
 #[command(
@@ -82,6 +83,101 @@ enum Command {
         /// Only show the status, do not confirm.
         #[arg(long)]
         status: bool,
+    },
+    /// Track Finder: ranked next tracks by key, tempo, genre and play count.
+    Next {
+        /// TrackID, "Artist - Title" or words from artist and title.
+        track: String,
+        /// BPM tolerance in percent (default from dj.toml, or 4).
+        #[arg(long, value_name = "PCT")]
+        tolerance: Option<f64>,
+        /// Do not count half-time and double-time tracks as matches.
+        #[arg(long)]
+        no_half_double: bool,
+        /// Only tracks of the same genre.
+        #[arg(long)]
+        same_genre: bool,
+        /// Number of results.
+        #[arg(long, default_value_t = 15, value_name = "N")]
+        limit: usize,
+    },
+    /// Auto Sorter: suggest an order for a playlist with a rising tempo and harmonic transitions.
+    Sort {
+        /// Playlist name or full path (for example "Gigs / 2024 / Club Night").
+        playlist: String,
+        /// Start tempo (default: slowest track of the playlist).
+        #[arg(long, value_name = "BPM")]
+        start: Option<f64>,
+        /// End tempo (default: fastest track of the playlist).
+        #[arg(long, value_name = "BPM")]
+        end: Option<f64>,
+        /// Number of tracks in the set (default: every track with a BPM).
+        #[arg(long, value_name = "N")]
+        length: Option<usize>,
+        /// Harmonic priority from 0 (tempo only) to 1 (keys matter most).
+        #[arg(long, default_value_t = 0.8, value_name = "0-1")]
+        harmonic: f64,
+        /// Allow half-time and double-time tracks.
+        #[arg(long)]
+        half_double: bool,
+        /// Also save the order as a text file.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
+    /// Bridge Builder: 2–4 tracks that move the tempo evenly from one track to another.
+    Bridge {
+        /// Start track (TrackID or search words).
+        from: String,
+        /// End track (TrackID or search words).
+        to: String,
+        /// Number of tracks in between, 2–4 (default: about 3 BPM per step).
+        #[arg(long, value_name = "N")]
+        count: Option<usize>,
+        /// Only use tracks from this playlist.
+        #[arg(long, value_name = "PLAYLIST")]
+        within: Option<String>,
+        /// Show this many different bridges (each without the tracks of the ones before).
+        #[arg(long, default_value_t = 1, value_name = "N")]
+        alternatives: usize,
+    },
+    /// Write a note on mixing one track into another (shown in the Track Finder).
+    Note {
+        /// Track you mix out of.
+        from: String,
+        /// Track you mix into.
+        to: String,
+        /// The note.
+        #[arg(default_value = "")]
+        text: String,
+        /// Rating 1–5.
+        #[arg(long, value_name = "1-5")]
+        rating: Option<u8>,
+        /// Delete the note instead.
+        #[arg(long)]
+        delete: bool,
+    },
+    /// List transition notes, optionally only those from or to one track.
+    Notes {
+        /// TrackID or search words.
+        track: Option<String>,
+    },
+    /// Show or set the energy (1–5) of a track, used by the Set Planner.
+    Energy {
+        /// TrackID or search words.
+        track: String,
+        /// New energy 1–5; 0 removes it.
+        level: Option<u8>,
+    },
+    /// List saved sets, or print one as text.
+    Sets {
+        /// Name of a saved set to print.
+        name: Option<String>,
+        /// Save the printed set to a text file.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+        /// Create (or replace) the set NAME from this playlist's order first.
+        #[arg(long, value_name = "PLAYLIST", requires = "name")]
+        from_playlist: Option<String>,
     },
     /// Print an example config (dj.toml) with every default value.
     Config,
@@ -155,6 +251,54 @@ fn run(cli: Cli) -> Result<()> {
             println!("{}. {}", s.headline(), s.hint());
             Ok(())
         }
+        Command::Next {
+            track,
+            tolerance,
+            no_half_double,
+            same_genre,
+            limit,
+        } => cmd_next(&ws, &track, tolerance, !no_half_double, same_genre, limit),
+        Command::Sort {
+            playlist,
+            start,
+            end,
+            length,
+            harmonic,
+            half_double,
+            out,
+        } => cmd_sort(
+            &ws,
+            &playlist,
+            SortArgs {
+                start,
+                end,
+                length,
+                harmonic,
+                half_double,
+            },
+            out,
+        ),
+        Command::Bridge {
+            from,
+            to,
+            count,
+            within,
+            alternatives,
+        } => cmd_bridge(&ws, &from, &to, count, within.as_deref(), alternatives),
+        Command::Note {
+            from,
+            to,
+            text,
+            rating,
+            delete,
+        } => cmd_note(&ws, &from, &to, &text, rating, delete),
+        Command::Notes { track } => cmd_notes(&ws, track.as_deref()),
+        Command::Energy { track, level } => cmd_energy(&ws, &track, level),
+        Command::Sets {
+            name,
+            out,
+            from_playlist,
+        } => cmd_sets(&ws, name.as_deref(), out, from_playlist.as_deref()),
         Command::Config => {
             println!("# dj.toml: every value is optional.");
             print!("{}", Config::example_toml());
@@ -254,5 +398,275 @@ fn cmd_prep(ws: &Workspace, all: bool, min_done: Option<u8>) -> Result<()> {
         if all { usize::MAX } else { 40 },
         min_done.unwrap_or(0),
     );
+    Ok(())
+}
+
+fn cmd_next(
+    ws: &Workspace,
+    query: &str,
+    tolerance: Option<f64>,
+    half_double: bool,
+    same_genre: bool,
+    limit: usize,
+) -> Result<()> {
+    let cfg = ws.config()?.finder;
+    let tolerance = tolerance.unwrap_or(cfg.tolerance_pct);
+    if !(tolerance > 0.0 && tolerance <= 50.0) {
+        bail!("--tolerance must be between 0 and 50 percent");
+    }
+    let (_, lib) = ws.load_library()?;
+    let current = lib.resolve(query)?;
+    if current.bpm_valid().is_none() {
+        bail!(
+            "\"{}\" has no BPM in the export, so no tempo match is possible. Analyze it in rekordbox first.",
+            current.display_name()
+        );
+    }
+    let notes = ws.db()?.notes()?;
+    let ratings: HashMap<String, u8> = notes
+        .iter()
+        .filter(|n| n.from_id == current.id)
+        .filter_map(|n| n.rating.map(|r| (n.to_id.clone(), r)))
+        .collect();
+    let opts = finder::FinderOptions {
+        tolerance_pct: tolerance,
+        half_double: half_double && cfg.half_double,
+        same_genre,
+        limit,
+    };
+    let results = finder::suggest(&lib, current, &opts, &ratings);
+    output::print_next(&lib, current, &results, &notes, tolerance);
+    Ok(())
+}
+
+struct SortArgs {
+    start: Option<f64>,
+    end: Option<f64>,
+    length: Option<usize>,
+    harmonic: f64,
+    half_double: bool,
+}
+
+fn cmd_sort(ws: &Workspace, playlist: &str, a: SortArgs, out: Option<PathBuf>) -> Result<()> {
+    if !(0.0..=1.0).contains(&a.harmonic) {
+        bail!("--harmonic must be between 0 and 1");
+    }
+    let (_, lib) = ws.load_library()?;
+    let pl = find_playlist(&lib, playlist)?;
+    let pool: Vec<&Track> = lib.playlist_tracks(pl).collect();
+    let mut opts = sorter::SortOptions::for_pool(&pool);
+    if let Some(s) = a.start {
+        opts.start_bpm = s;
+    }
+    if let Some(e) = a.end {
+        opts.end_bpm = e;
+    }
+    if let Some(l) = a.length {
+        if l == 0 {
+            bail!("--length must be at least 1");
+        }
+        opts.length = l;
+    }
+    opts.harmonic_priority = a.harmonic;
+    opts.half_double = a.half_double;
+    let result = sorter::sort(&pool, &opts);
+    if result.order.is_empty() {
+        bail!("\"{}\" has no tracks with a BPM to sort.", pl.full_path());
+    }
+    let text = sorter::export_text(&pl.full_path(), &result, &lib);
+    print!("{text}");
+    if result.without_bpm > 0 {
+        println!("Left out (no BPM): {}", result.without_bpm);
+    }
+    if result.unused > 0 {
+        println!("Not used (set length): {}", result.unused);
+    }
+    if let Some(path) = out {
+        write_text(&path, &text)?;
+    }
+    Ok(())
+}
+
+fn find_playlist<'a>(lib: &'a Library, name: &str) -> Result<&'a dj_core::Playlist> {
+    lib.playlist(name).with_context(|| {
+        let names: Vec<String> = lib
+            .playlists
+            .iter()
+            .take(15)
+            .map(|p| p.full_path())
+            .collect();
+        format!(
+            "No playlist \"{name}\". Playlists in the export: {}",
+            names.join(", ")
+        )
+    })
+}
+
+fn write_text(path: &Path, text: &str) -> Result<()> {
+    std::fs::write(path, text).with_context(|| format!("Could not write {}", path.display()))?;
+    println!("Saved {}", path.display());
+    Ok(())
+}
+
+fn cmd_bridge(
+    ws: &Workspace,
+    from: &str,
+    to: &str,
+    count: Option<usize>,
+    within: Option<&str>,
+    alternatives: usize,
+) -> Result<()> {
+    if let Some(c) = count
+        && !(2..=4).contains(&c)
+    {
+        bail!("--count must be 2, 3 or 4");
+    }
+    let (_, lib) = ws.load_library()?;
+    let from = lib.resolve(from)?;
+    let to = lib.resolve(to)?;
+    let pool: Vec<&Track> = match within {
+        Some(name) => lib.playlist_tracks(find_playlist(&lib, name)?).collect(),
+        None => lib.tracks.iter().collect(),
+    };
+    let mut exclude = HashSet::new();
+    for n in 0..alternatives.max(1) {
+        match bridge::build(&pool, from, to, count, &exclude) {
+            Ok(b) => {
+                if n > 0 {
+                    println!();
+                }
+                output::print_bridge(&lib, &b, n + 1);
+                exclude.extend(b.steps.iter().map(|s| s.track_id.clone()));
+            }
+            Err(e) if n > 0 => {
+                println!();
+                println!("No more alternatives: {e}");
+                break;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+
+fn cmd_note(
+    ws: &Workspace,
+    from: &str,
+    to: &str,
+    text: &str,
+    rating: Option<u8>,
+    delete: bool,
+) -> Result<()> {
+    let (_, lib) = ws.load_library()?;
+    let from = lib.resolve(from)?;
+    let to = lib.resolve(to)?;
+    let db = ws.db()?;
+    if delete {
+        if db.delete_note(&from.id, &to.id)? {
+            println!(
+                "Deleted the note {} → {}.",
+                from.display_name(),
+                to.display_name()
+            );
+        } else {
+            println!(
+                "There was no note {} → {}.",
+                from.display_name(),
+                to.display_name()
+            );
+        }
+        return Ok(());
+    }
+    if text.trim().is_empty() && rating.is_none() {
+        bail!("Give a note text, a --rating, or both (or --delete).");
+    }
+    db.save_note(&from.id, &to.id, text, rating)?;
+    println!(
+        "Saved the note {} → {}.",
+        from.display_name(),
+        to.display_name()
+    );
+    Ok(())
+}
+
+fn cmd_notes(ws: &Workspace, track: Option<&str>) -> Result<()> {
+    let (_, lib) = ws.load_library()?;
+    let filter = track.map(|q| lib.resolve(q)).transpose()?;
+    let notes: Vec<_> = ws
+        .db()?
+        .notes()?
+        .into_iter()
+        .filter(|n| filter.is_none_or(|t| n.from_id == t.id || n.to_id == t.id))
+        .collect();
+    output::print_notes(&lib, &notes);
+    Ok(())
+}
+
+fn cmd_energy(ws: &Workspace, query: &str, level: Option<u8>) -> Result<()> {
+    let (_, lib) = ws.load_library()?;
+    let track = lib.resolve(query)?;
+    let db = ws.db()?;
+    match level {
+        Some(0) => {
+            db.set_energy(&track.id, None)?;
+            println!("Removed the energy of {}.", track.display_name());
+        }
+        Some(l) => {
+            db.set_energy(&track.id, Some(l))?;
+            println!("Energy of {} is now {l}.", track.display_name());
+        }
+        None => match db.energies()?.get(&track.id) {
+            Some(e) => println!("Energy of {}: {e}", track.display_name()),
+            None => println!(
+                "{} has no energy set (the Set Planner uses {}).",
+                track.display_name(),
+                planner::DEFAULT_ENERGY
+            ),
+        },
+    }
+    Ok(())
+}
+
+fn cmd_sets(
+    ws: &Workspace,
+    name: Option<&str>,
+    out: Option<PathBuf>,
+    from_playlist: Option<&str>,
+) -> Result<()> {
+    let mut db = ws.db()?;
+    if let (Some(name), Some(pl)) = (name, from_playlist) {
+        let (_, lib) = ws.load_library()?;
+        let p = find_playlist(&lib, pl)?;
+        let items: Vec<_> = lib.playlist_tracks(p).map(planner::item_for).collect();
+        db.save_set(name, &items)?;
+        println!(
+            "Saved the set \"{}\" with {} tracks from {}.",
+            name.trim(),
+            items.len(),
+            p.full_path()
+        );
+        println!();
+    }
+    let Some(name) = name else {
+        let sets = db.sets()?;
+        if sets.is_empty() {
+            println!("No saved sets yet. Build one in the Set Planner of the KØVAR app.");
+        }
+        for s in sets {
+            println!("{}  ({} tracks, saved {})", s.name, s.tracks, s.updated_at);
+        }
+        return Ok(());
+    };
+    let info = db
+        .set_by_name(name)?
+        .with_context(|| format!("No saved set \"{name}\". `dj sets` lists them."))?;
+    let items = db.set_items(info.id)?;
+    let (_, lib) = ws.load_library()?;
+    let plan = planner::plan(&lib, &items, &db.energies()?, &ws.config()?.planner);
+    let text = planner::export_text(&info.name, &plan);
+    print!("{text}");
+    if let Some(path) = out {
+        write_text(&path, &text)?;
+    }
     Ok(())
 }

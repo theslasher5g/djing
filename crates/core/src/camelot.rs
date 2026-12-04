@@ -136,6 +136,108 @@ fn parse_classic(s: &str) -> Option<Key> {
     Key::new(u8::try_from(number).ok()?, minor)
 }
 
+/// How two keys relate when mixing from one into the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+pub enum Transition {
+    /// Same number and letter.
+    SameKey,
+    /// Number one higher, same letter (12 wraps to 1).
+    Up,
+    /// Number one lower, same letter (1 wraps to 12).
+    Down,
+    /// Same number, other letter (relative major or minor).
+    Swap,
+    /// Anything else.
+    Clash,
+}
+
+impl Transition {
+    /// `true` for every transition except a clash.
+    pub fn is_harmonic(self) -> bool {
+        self != Transition::Clash
+    }
+
+    /// Short label used in pills, for example "Key +1".
+    pub fn label(self) -> &'static str {
+        match self {
+            Transition::SameKey => "Same key",
+            Transition::Up => "Key +1",
+            Transition::Down => "Key -1",
+            Transition::Swap => "A/B swap",
+            Transition::Clash => "Clash",
+        }
+    }
+
+    /// Wording used in sentences, for example "Major and minor swap".
+    pub fn phrase(self) -> &'static str {
+        match self {
+            Transition::SameKey => "Same key",
+            Transition::Up => "Key +1",
+            Transition::Down => "Key -1",
+            Transition::Swap => "Major and minor swap",
+            Transition::Clash => "Key clash",
+        }
+    }
+
+    /// How well the keys fit, 0.0 (clash) to 1.0 (same key).
+    pub fn fit(self) -> f64 {
+        match self {
+            Transition::SameKey => 1.0,
+            Transition::Up | Transition::Down => 0.9,
+            Transition::Swap => 0.8,
+            Transition::Clash => 0.0,
+        }
+    }
+}
+
+impl Key {
+    /// Relation when mixing from `self` into `next`.
+    pub fn transition_to(self, next: Key) -> Transition {
+        if self.minor == next.minor {
+            // Distance on the wheel, so 12 → 1 counts as +1.
+            match (i16::from(next.number) - i16::from(self.number)).rem_euclid(12) {
+                0 => Transition::SameKey,
+                1 => Transition::Up,
+                11 => Transition::Down,
+                _ => Transition::Clash,
+            }
+        } else if self.number == next.number {
+            Transition::Swap
+        } else {
+            Transition::Clash
+        }
+    }
+
+    /// Compatible means: same number, number ±1 with the same letter, or same number with
+    /// the other letter.
+    pub fn is_compatible(self, next: Key) -> bool {
+        self.transition_to(next).is_harmonic()
+    }
+
+    /// The keys that are compatible with this one, the key itself first.
+    pub fn compatible_keys(self) -> [Key; 4] {
+        let up = self.number % 12 + 1;
+        let down = (self.number + 10) % 12 + 1;
+        [
+            self,
+            Key { number: up, ..self },
+            Key {
+                number: down,
+                ..self
+            },
+            Key {
+                minor: !self.minor,
+                ..self
+            },
+        ]
+    }
+}
+
+/// Transition between two optional keys; `None` if one of them is unknown.
+pub fn transition(from: Option<Key>, to: Option<Key>) -> Option<Transition> {
+    Some(from?.transition_to(to?))
+}
+
 impl fmt::Display for Key {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}{}", self.number, self.letter())
@@ -268,6 +370,79 @@ mod tests {
                 assert_eq!(Key::parse(key.classic()), Some(key));
             }
         }
+    }
+
+    fn key(s: &str) -> Key {
+        Key::parse(s).unwrap()
+    }
+
+    #[test]
+    fn transitions() {
+        use Transition::*;
+        let cases = [
+            ("8A", "8A", SameKey),
+            ("8A", "9A", Up),
+            ("8A", "7A", Down),
+            ("8A", "8B", Swap),
+            ("8B", "8A", Swap),
+            ("12A", "1A", Up),
+            ("1A", "12A", Down),
+            ("12B", "1B", Up),
+            ("1B", "12B", Down),
+            ("12A", "1B", Clash),
+            ("1A", "12B", Clash),
+            ("8A", "10A", Clash),
+            ("8A", "9B", Clash),
+            ("8A", "7B", Clash),
+            ("11A", "4B", Clash),
+            ("6A", "12A", Clash),
+        ];
+        for (a, b, t) in cases {
+            assert_eq!(key(a).transition_to(key(b)), t, "{a} -> {b}");
+            assert_eq!(key(a).is_compatible(key(b)), t != Clash);
+        }
+    }
+
+    #[test]
+    fn every_key_has_four_compatible_keys() {
+        for n in 1..=12 {
+            for minor in [true, false] {
+                let k = Key::new(n, minor).unwrap();
+                let mut compatible: Vec<Key> = (1..=12)
+                    .flat_map(|m| [Key::new(m, true), Key::new(m, false)])
+                    .flatten()
+                    .filter(|o| k.is_compatible(*o))
+                    .collect();
+                compatible.sort();
+                assert_eq!(compatible.len(), 4, "{k}");
+                let mut listed = k.compatible_keys().to_vec();
+                listed.sort();
+                assert_eq!(listed, compatible, "{k}");
+                // Compatibility is symmetric.
+                assert!(compatible.iter().all(|o| o.is_compatible(k)));
+            }
+        }
+        let s: Vec<String> = key("12A")
+            .compatible_keys()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(s, ["12A", "1A", "11A", "12B"]);
+        let s: Vec<String> = key("1B")
+            .compatible_keys()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(s, ["1B", "2B", "12B", "1A"]);
+    }
+
+    #[test]
+    fn unknown_keys_have_no_transition() {
+        assert_eq!(transition(None, Some(key("8A"))), None);
+        assert_eq!(
+            transition(Some(key("8A")), Some(key("9A"))),
+            Some(Transition::Up)
+        );
     }
 
     #[test]

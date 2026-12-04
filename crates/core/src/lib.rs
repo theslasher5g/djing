@@ -1,15 +1,20 @@
 //! Core library of the KØVAR toolbox: rekordbox import, library checks,
 //! Camelot logic and storage. Contains no user interface.
 
+pub mod bridge;
 pub mod camelot;
 pub mod check;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod finder;
 pub mod model;
+pub mod planner;
 pub mod prep;
 pub mod rekordbox;
+pub mod sorter;
 pub mod summary;
+pub mod tempo;
 mod text;
 pub mod workspace;
 

@@ -23,10 +23,20 @@ dj ignore <kind> <track-id>       hide a finding (kinds: duplicate key bpm cues 
 dj unignore <kind> <track-id>     show it again
 dj prep [--all] [--min-done 2]    which tracks have intro, break, drop and outro cues
 dj backup [--status]              confirm a backup today / show the reminder
+dj next <track> [--tolerance 4] [--same-genre] [--no-half-double] [--limit 15]
+                                  ranked next tracks (track = TrackID or words from artist/title)
+dj sort <playlist> [--start 130] [--end 142] [--length 14] [--harmonic 0.8] [--half-double] [--out set.txt]
+dj bridge <from> <to> [--count 2-4] [--within <playlist>] [--alternatives 3]
+dj note <from> <to> "text" [--rating 1-5] [--delete]    transition note, shown in the Track Finder
+dj notes [<track>]                list transition notes
+dj energy <track> [1-5|0]         show or set a track's energy (Set Planner)
+dj sets [<name>] [--from-playlist <playlist>] [--out set.txt]   list, create or print saved sets
 dj config                         print an example dj.toml
 ```
 
-`kovar --page library` opens the app directly on a page (keys as in `design-reference/DESIGN.md`).
+Start options of the app: `kovar --page finder --track "Kaltfront"`, `--page planner --set "Club Night"`,
+`--page sorter --playlist "Techno Warmup"`, `--page bridge --from 4 --to 24`
+(page keys as in `design-reference/DESIGN.md`).
 
 ## Development
 

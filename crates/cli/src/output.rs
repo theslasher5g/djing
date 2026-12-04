@@ -2,9 +2,14 @@
 
 use comfy_table::presets::UTF8_FULL_CONDENSED;
 use comfy_table::{Cell, CellAlignment, ContentArrangement, Table};
+use dj_core::Library;
+use dj_core::bridge::Bridge;
 use dj_core::check::{CheckReport, IssueGroup, IssueKind};
+use dj_core::db::TransitionNote;
+use dj_core::finder::Suggestion;
 use dj_core::prep::{CueRole, PrepReport};
 use dj_core::summary::Summary;
+use dj_core::tempo::{fmt_bpm, fmt_delta};
 
 fn table(header: &[&str]) -> Table {
     let mut t = Table::new();
@@ -21,7 +26,7 @@ pub fn bar(fraction: f64, width: usize) -> String {
     format!("{}{}", "█".repeat(filled), "░".repeat(width - filled))
 }
 
-fn fmt_bpm(b: Option<f64>) -> String {
+fn fmt_opt_bpm(b: Option<f64>) -> String {
     b.map(|v| format!("{v:.1}")).unwrap_or_else(|| "–".into())
 }
 
@@ -33,9 +38,9 @@ pub fn print_summary(s: &Summary) {
     println!("Playlists:    {}", s.playlists);
     println!(
         "BPM range:    {} to {} (median {}, {} of {} tracks have a BPM)",
-        fmt_bpm(s.bpm_min),
-        fmt_bpm(s.bpm_max),
-        fmt_bpm(s.bpm_median),
+        fmt_opt_bpm(s.bpm_min),
+        fmt_opt_bpm(s.bpm_max),
+        fmt_opt_bpm(s.bpm_median),
         s.tracks_with_bpm,
         s.tracks
     );
@@ -207,6 +212,129 @@ pub fn print_prep(r: &PrepReport, limit: usize, min_done: u8) {
     if open.len() > limit {
         println!("  … {} more (all of them with --all)", open.len() - limit);
     }
+}
+
+fn key_text(k: Option<dj_core::camelot::Key>) -> String {
+    k.map_or_else(|| "–".to_string(), |k| k.to_string())
+}
+
+fn name(lib: &Library, id: &str) -> String {
+    lib.track(id).map_or_else(
+        || format!("TrackID {id} (not in the export)"),
+        |t| t.display_name(),
+    )
+}
+
+pub fn print_next(
+    lib: &Library,
+    current: &dj_core::Track,
+    results: &[Suggestion],
+    notes: &[TransitionNote],
+    tolerance: f64,
+) {
+    println!(
+        "Current track: {}  [{} BPM · {}]",
+        current.display_name(),
+        current.bpm.map_or_else(|| "–".into(), fmt_bpm),
+        key_text(current.key)
+    );
+    println!("BPM tolerance: {tolerance} %");
+    if results.is_empty() {
+        println!();
+        println!("No matching tracks. Try a higher --tolerance or drop --same-genre.");
+        return;
+    }
+    let mut t = table(&["#", "Next track", "BPM", "Key", "Match", "Why"]);
+    for (i, s) in results.iter().enumerate() {
+        let Some(track) = lib.track(&s.track_id) else {
+            continue;
+        };
+        let mut why = s.reason.clone();
+        if let Some(n) = notes
+            .iter()
+            .find(|n| n.from_id == current.id && n.to_id == s.track_id)
+        {
+            why.push_str(&note_suffix(n));
+        }
+        t.add_row(vec![
+            Cell::new(i + 1).set_alignment(CellAlignment::Right),
+            Cell::new(track.display_name()),
+            Cell::new(track.bpm.map_or_else(|| "–".into(), fmt_bpm)),
+            Cell::new(key_text(track.key)),
+            Cell::new(format!(
+                "{} {:>3}",
+                bar(f64::from(s.score) / 100.0, 10),
+                s.score
+            )),
+            Cell::new(why),
+        ]);
+    }
+    println!("{t}");
+}
+
+fn note_suffix(n: &TransitionNote) -> String {
+    let mut s = String::from(" · Note");
+    if let Some(r) = n.rating {
+        s.push_str(&format!(" {r}/5"));
+    }
+    if !n.text.is_empty() {
+        s.push_str(&format!(": \"{}\"", n.text));
+    }
+    s
+}
+
+pub fn print_bridge(lib: &Library, b: &Bridge, number: usize) {
+    let (ok, all) = b.harmonic();
+    println!(
+        "Bridge {number}: {} tracks in between, {ok} of {all} transitions harmonic",
+        b.steps.len()
+    );
+    let mut t = table(&["Step", "Track", "BPM", "Key", "Tempo", "Transition"]);
+    t.add_row(vec![
+        Cell::new("Start"),
+        Cell::new(name(lib, &b.from_id)),
+        Cell::new(fmt_bpm(b.from_bpm)),
+        Cell::new(key_text(lib.track(&b.from_id).and_then(|t| t.key))),
+        Cell::new(""),
+        Cell::new(""),
+    ]);
+    let n = b.steps.len();
+    for (i, s) in b.steps.iter().chain([&b.end]).enumerate() {
+        let label = if i == n {
+            "End".to_string()
+        } else {
+            format!("Bridge {}", i + 1)
+        };
+        t.add_row(vec![
+            Cell::new(label),
+            Cell::new(name(lib, &s.track_id)),
+            Cell::new(fmt_bpm(s.bpm)),
+            Cell::new(key_text(lib.track(&s.track_id).and_then(|t| t.key))),
+            Cell::new(fmt_delta(s.delta)),
+            Cell::new(s.transition.map_or("No key", |t| t.label())),
+        ]);
+    }
+    println!("{t}");
+}
+
+pub fn print_notes(lib: &Library, notes: &[TransitionNote]) {
+    if notes.is_empty() {
+        println!(
+            "No transition notes yet. Add one with `dj note <from> <to> \"text\" --rating 4`."
+        );
+        return;
+    }
+    let mut t = table(&["Date", "From", "To", "Rating", "Note"]);
+    for n in notes {
+        t.add_row(vec![
+            Cell::new(&n.noted_on),
+            Cell::new(name(lib, &n.from_id)),
+            Cell::new(name(lib, &n.to_id)),
+            Cell::new(n.rating.map_or_else(|| "–".into(), |r| format!("{r}/5"))),
+            Cell::new(&n.text),
+        ]);
+    }
+    println!("{t}");
 }
 
 #[cfg(test)]

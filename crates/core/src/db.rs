@@ -3,7 +3,7 @@
 //! Migrations are SQL files in `migrations/`, embedded at compile time. The
 //! schema version is kept in `PRAGMA user_version`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use include_dir::{Dir, include_dir};
@@ -31,6 +31,35 @@ pub const ACCENTS: [(&str, &str); 4] = [
 
 /// Days after which the backup reminder turns into a warning.
 pub const BACKUP_INTERVAL_DAYS: i64 = 14;
+
+/// A note on mixing one track into another.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TransitionNote {
+    pub from_id: String,
+    pub to_id: String,
+    pub text: String,
+    /// 1–5, if rated.
+    pub rating: Option<u8>,
+    /// Date of the last change, `YYYY-MM-DD`.
+    pub noted_on: String,
+}
+
+/// One entry of a saved set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SetItem {
+    pub track_id: String,
+    /// "Artist - Title" at the time of saving.
+    pub label: String,
+}
+
+/// A saved set without its tracks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SetInfo {
+    pub id: i64,
+    pub name: String,
+    pub tracks: usize,
+    pub updated_at: String,
+}
 
 /// Connection to the database.
 pub struct Db {
@@ -295,6 +324,168 @@ impl Db {
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
+
+    /// Saves (or replaces) the note for mixing `from_id` into `to_id`. The date is set to today.
+    pub fn save_note(
+        &self,
+        from_id: &str,
+        to_id: &str,
+        text: &str,
+        rating: Option<u8>,
+    ) -> Result<()> {
+        if let Some(r) = rating
+            && !(1..=5).contains(&r)
+        {
+            return Err(Error::Input(format!("Rating must be 1 to 5, not {r}")));
+        }
+        if from_id == to_id {
+            return Err(Error::Input(
+                "A transition note needs two different tracks".into(),
+            ));
+        }
+        self.conn.execute(
+            "INSERT INTO transition_notes (from_id, to_id, note, rating, noted_on)
+             VALUES (?1, ?2, ?3, ?4, date('now', 'localtime'))
+             ON CONFLICT (from_id, to_id) DO UPDATE SET
+                note = excluded.note, rating = excluded.rating, noted_on = excluded.noted_on",
+            params![from_id, to_id, text.trim(), rating],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes a transition note. Returns `true` if there was one.
+    pub fn delete_note(&self, from_id: &str, to_id: &str) -> Result<bool> {
+        let n = self.conn.execute(
+            "DELETE FROM transition_notes WHERE from_id = ?1 AND to_id = ?2",
+            params![from_id, to_id],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// All transition notes, newest first.
+    pub fn notes(&self) -> Result<Vec<TransitionNote>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT from_id, to_id, note, rating, noted_on FROM transition_notes
+             ORDER BY noted_on DESC, from_id, to_id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(TransitionNote {
+                from_id: r.get(0)?,
+                to_id: r.get(1)?,
+                text: r.get(2)?,
+                rating: r.get(3)?,
+                noted_on: r.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Sets the energy (1–5) of a track, or removes it with `None`.
+    pub fn set_energy(&self, track_id: &str, energy: Option<u8>) -> Result<()> {
+        match energy {
+            Some(e) if (1..=5).contains(&e) => {
+                self.conn.execute(
+                    "INSERT INTO track_energy (track_id, energy) VALUES (?1, ?2)
+                     ON CONFLICT (track_id) DO UPDATE SET
+                        energy = excluded.energy, updated_at = datetime('now', 'localtime')",
+                    params![track_id, e],
+                )?;
+            }
+            Some(e) => return Err(Error::Input(format!("Energy must be 1 to 5, not {e}"))),
+            None => {
+                self.conn.execute(
+                    "DELETE FROM track_energy WHERE track_id = ?1",
+                    params![track_id],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Energy per TrackID.
+    pub fn energies(&self) -> Result<HashMap<String, u8>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT track_id, energy FROM track_energy")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Saves a set under `name`. A set with the same name is replaced. Returns its id.
+    pub fn save_set(&mut self, name: &str, items: &[SetItem]) -> Result<i64> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::Input("The set needs a name".into()));
+        }
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO sets (name) VALUES (?1)
+             ON CONFLICT (name) DO UPDATE SET updated_at = datetime('now', 'localtime')",
+            params![name],
+        )?;
+        let id: i64 = tx.query_row("SELECT id FROM sets WHERE name = ?1", params![name], |r| {
+            r.get(0)
+        })?;
+        tx.execute("DELETE FROM set_tracks WHERE set_id = ?1", params![id])?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO set_tracks (set_id, position, track_id, label) VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for (i, item) in items.iter().enumerate() {
+                stmt.execute(params![id, i as i64, item.track_id, item.label])?;
+            }
+        }
+        tx.commit()?;
+        Ok(id)
+    }
+
+    /// All saved sets, last changed first.
+    pub fn sets(&self) -> Result<Vec<SetInfo>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT s.id, s.name, s.updated_at, COUNT(t.position)
+             FROM sets s LEFT JOIN set_tracks t ON t.set_id = s.id
+             GROUP BY s.id ORDER BY s.updated_at DESC, s.id DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(SetInfo {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                updated_at: r.get(2)?,
+                tracks: r.get::<_, i64>(3)?.try_into().unwrap_or(0),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Finds a saved set by name (case-insensitive).
+    pub fn set_by_name(&self, name: &str) -> Result<Option<SetInfo>> {
+        let wanted = name.trim().to_lowercase();
+        Ok(self
+            .sets()?
+            .into_iter()
+            .find(|s| s.name.to_lowercase() == wanted))
+    }
+
+    /// Tracks of a saved set in order.
+    pub fn set_items(&self, id: i64) -> Result<Vec<SetItem>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT track_id, label FROM set_tracks WHERE set_id = ?1 ORDER BY position",
+        )?;
+        let rows = stmt.query_map(params![id], |r| {
+            Ok(SetItem {
+                track_id: r.get(0)?,
+                label: r.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Deletes a saved set.
+    pub fn delete_set(&self, id: i64) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM sets WHERE id = ?1", params![id])?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -391,5 +582,64 @@ mod tests {
         let set = db.ignored_findings().unwrap();
         assert!(set.contains(&("genre".to_string(), "14".to_string())));
         assert_eq!(set.len(), 1);
+    }
+
+    #[test]
+    fn transition_notes() {
+        let db = Db::open_in_memory().unwrap();
+        db.save_note("1", "2", "  long blend over the break ", Some(4))
+            .unwrap();
+        db.save_note("1", "3", "", None).unwrap();
+        db.save_note("1", "2", "short cut works better", Some(5))
+            .unwrap();
+        let notes = db.notes().unwrap();
+        assert_eq!(notes.len(), 2);
+        let n = notes.iter().find(|n| n.to_id == "2").unwrap();
+        assert_eq!(n.text, "short cut works better");
+        assert_eq!(n.rating, Some(5));
+        assert_eq!(n.noted_on.len(), 10);
+        assert!(db.save_note("1", "2", "x", Some(6)).is_err());
+        assert!(db.save_note("1", "1", "x", None).is_err());
+        assert!(db.delete_note("1", "2").unwrap());
+        assert!(!db.delete_note("1", "2").unwrap());
+        assert_eq!(db.notes().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn energy() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_energy("5", Some(4)).unwrap();
+        db.set_energy("5", Some(2)).unwrap();
+        db.set_energy("6", Some(5)).unwrap();
+        assert!(db.set_energy("6", Some(0)).is_err());
+        db.set_energy("6", None).unwrap();
+        let e = db.energies().unwrap();
+        assert_eq!(e.len(), 1);
+        assert_eq!(e.get("5"), Some(&2));
+    }
+
+    #[test]
+    fn saved_sets() {
+        let mut db = Db::open_in_memory().unwrap();
+        let item = |id: &str| SetItem {
+            track_id: id.into(),
+            label: format!("Artist - {id}"),
+        };
+        let id = db
+            .save_set("Club Night", &[item("3"), item("1"), item("2")])
+            .unwrap();
+        assert_eq!(db.set_items(id).unwrap()[0].track_id, "3");
+        // Same name replaces the tracks and keeps the id.
+        let again = db.save_set(" Club Night ", &[item("9")]).unwrap();
+        assert_eq!(again, id);
+        assert_eq!(db.set_items(id).unwrap(), vec![item("9")]);
+        db.save_set("Warm-up", &[]).unwrap();
+        let sets = db.sets().unwrap();
+        assert_eq!(sets.len(), 2);
+        assert_eq!(db.set_by_name("club night").unwrap().unwrap().tracks, 1);
+        assert!(db.save_set("  ", &[]).is_err());
+        db.delete_set(id).unwrap();
+        assert!(db.set_items(id).unwrap().is_empty());
+        assert_eq!(db.sets().unwrap().len(), 1);
     }
 }

@@ -13,15 +13,24 @@ use eframe::egui;
 
 fn main() -> eframe::Result {
     let ws = Workspace::discover();
-    // Optional start page: `kovar --page library`.
+    // Optional start page and data, for example `kovar --page finder --track "Kaltfront"`.
     let args: Vec<String> = std::env::args().collect();
-    let start = args
-        .iter()
-        .position(|a| a == "--page")
-        .and_then(|i| args.get(i + 1))
-        .and_then(|k| app::Page::from_key(k));
+    let value = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let start = app::StartOptions {
+        page: value("--page").and_then(|k| app::Page::from_key(&k)),
+        track: value("--track"),
+        set: value("--set"),
+        playlist: value("--playlist"),
+        from: value("--from"),
+        to: value("--to"),
+    };
     // wgpu (DirectX 12 / Vulkan / Metal) first; OpenGL if no suitable GPU driver is found.
-    match run(ws.clone(), start, eframe::Renderer::Wgpu) {
+    match run(ws.clone(), start.clone(), eframe::Renderer::Wgpu) {
         Err(e) if is_graphics_error(&e) => run(ws, start, eframe::Renderer::Glow),
         other => other,
     }
@@ -31,7 +40,7 @@ fn is_graphics_error(e: &eframe::Error) -> bool {
     matches!(e, eframe::Error::Wgpu(_))
 }
 
-fn run(ws: Workspace, start: Option<app::Page>, renderer: eframe::Renderer) -> eframe::Result {
+fn run(ws: Workspace, start: app::StartOptions, renderer: eframe::Renderer) -> eframe::Result {
     let options = eframe::NativeOptions {
         renderer,
         viewport: egui::ViewportBuilder::default()
@@ -48,9 +57,7 @@ fn run(ws: Workspace, start: Option<app::Page>, renderer: eframe::Renderer) -> e
         options,
         Box::new(move |cc| {
             let mut app = app::KovarApp::new(&cc.egui_ctx, ws);
-            if let Some(p) = start {
-                app.open(p);
-            }
+            app.start_with(start);
             Ok(Box::new(app))
         }),
     )

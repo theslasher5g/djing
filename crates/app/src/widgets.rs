@@ -379,6 +379,341 @@ pub fn quick_link(ui: &mut Ui, text: &str, accent: Color32) -> Response {
     resp
 }
 
+/// Checkbox from the design: 18 px square, radius 4, accent fill when checked, label on the right.
+pub fn checkbox(ui: &mut Ui, value: &mut bool, label: &str, accent: Color32) -> Response {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), theme::body(14.0), TEXT_2);
+    let size = Vec2::new(18.0 + 10.0 + galley.size().x, 22.0_f32.max(galley.size().y));
+    let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
+    if resp.clicked() {
+        *value = !*value;
+        resp.mark_changed();
+    }
+    let boxr = Rect::from_min_size(
+        Pos2::new(rect.left(), rect.center().y - 9.0),
+        Vec2::splat(18.0),
+    );
+    let p = ui.painter();
+    if *value {
+        p.rect_filled(boxr, CornerRadius::same(4), accent);
+        let a = boxr.left_center() + Vec2::new(4.0, 0.0);
+        let b = boxr.center_bottom() + Vec2::new(-1.5, -5.0);
+        let c = boxr.right_top() + Vec2::new(-4.0, 5.0);
+        p.line(vec![a, b, c], Stroke::new(2.0, ON_ACCENT));
+    } else {
+        p.rect_stroke(
+            boxr,
+            CornerRadius::same(4),
+            Stroke::new(1.0, BORDER_STRONG),
+            StrokeKind::Inside,
+        );
+    }
+    p.galley(
+        Pos2::new(boxr.right() + 10.0, rect.center().y - galley.size().y / 2.0),
+        galley,
+        TEXT_2,
+    );
+    if resp.has_focus() {
+        focus_ring(ui, boxr, accent);
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let checked = *value;
+    resp.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, checked, label));
+    resp
+}
+
+/// Slider from the design: label and mono value on top, 6 px bar with accent fill below.
+/// Drag or click the bar, or use the arrow keys when it has focus.
+#[allow(clippy::too_many_arguments)]
+pub fn slider(
+    ui: &mut Ui,
+    value: &mut f64,
+    min: f64,
+    max: f64,
+    step: f64,
+    label: &str,
+    value_text: &str,
+    accent: Color32,
+) -> Response {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        slider_inner(ui, value, (min, max, step), label, value_text, accent)
+    })
+    .inner
+}
+
+fn slider_inner(
+    ui: &mut Ui,
+    value: &mut f64,
+    (min, max, step): (f64, f64, f64),
+    label: &str,
+    value_text: &str,
+    accent: Color32,
+) -> Response {
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(label)
+                .font(theme::body(14.0))
+                .color(theme::TEXT),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.label(
+                RichText::new(value_text)
+                    .font(theme::mono(14.0))
+                    .color(theme::TEXT),
+            );
+        });
+    });
+    let width = ui.available_width();
+    let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(width, 18.0), Sense::click_and_drag());
+    let bar = Rect::from_center_size(rect.center(), Vec2::new(width, 6.0));
+    let old = *value;
+    if (resp.dragged() || resp.clicked())
+        && let Some(pos) = resp.interact_pointer_pos()
+    {
+        let f = f64::from(((pos.x - bar.left()) / bar.width()).clamp(0.0, 1.0));
+        *value = min + f * (max - min);
+    }
+    if resp.has_focus() {
+        let (left, right) = ui.input(|i| {
+            (
+                i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::ArrowDown),
+                i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::ArrowUp),
+            )
+        });
+        if left {
+            *value -= step;
+        }
+        if right {
+            *value += step;
+        }
+    }
+    *value = ((*value / step).round() * step).clamp(min, max);
+    if (*value - old).abs() > f64::EPSILON {
+        resp.mark_changed();
+    }
+    let f = ((*value - min) / (max - min)).clamp(0.0, 1.0) as f32;
+    let p = ui.painter();
+    p.rect_filled(bar, CornerRadius::same(3), BORDER);
+    if f > 0.0 {
+        p.rect_filled(
+            Rect::from_min_size(bar.min, Vec2::new(bar.width() * f, bar.height())),
+            CornerRadius::same(3),
+            accent,
+        );
+    }
+    if resp.has_focus() || resp.hovered() || resp.dragged() {
+        p.circle_filled(
+            Pos2::new(bar.left() + bar.width() * f, bar.center().y),
+            7.0,
+            accent,
+        );
+    }
+    if resp.has_focus() {
+        focus_ring(ui, bar, accent);
+    }
+    let text = format!("{label}: {value_text}");
+    resp.widget_info(|| WidgetInfo::slider(true, *value, &text));
+    resp
+}
+
+/// Chip: `--surface-2` background, mono text. Highlighted: accent fill.
+pub fn chip(ui: &mut Ui, text: &str, highlighted: bool, accent: Color32) -> Response {
+    let (fill, color) = if highlighted {
+        (accent, ON_ACCENT)
+    } else {
+        (SURFACE_2, theme::TEXT)
+    };
+    Frame::new()
+        .fill(fill)
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(Margin::symmetric(12, 8))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).font(theme::mono(15.0)).color(color))
+        })
+        .response
+}
+
+/// Clickable chip (for choices such as energy 1–5 or a bridge length).
+pub fn choice_chip(ui: &mut Ui, text: &str, selected: bool, accent: Color32) -> Response {
+    let (fill, color) = if selected {
+        (accent, ON_ACCENT)
+    } else {
+        (SURFACE_2, TEXT_2)
+    };
+    let resp = ui.add(
+        egui::Button::new(RichText::new(text).font(theme::mono(14.0)).color(color))
+            .fill(fill)
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(6))
+            .min_size(Vec2::new(36.0, 32.0)),
+    );
+    resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, selected, text));
+    resp
+}
+
+/// Text field with a label above (13 px, `--text-3`), as in the design.
+pub fn field(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> Response) -> Response {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.label(RichText::new(label).font(theme::body(13.0)).color(TEXT_3));
+        let resp = add(ui);
+        let label = label.to_string();
+        resp.widget_info(move || WidgetInfo::labeled(Role::TextInput, true, &label));
+        resp
+    })
+    .inner
+}
+
+/// Warning row: `--surface-2`, 4 px warning bar on the left, mono label, message.
+pub fn warning_row(ui: &mut Ui, label: &str, message: &str) {
+    Frame::new()
+        .fill(SURFACE_2)
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin {
+            left: 18,
+            right: 14,
+            top: 12,
+            bottom: 12,
+        })
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            let r = ui.max_rect();
+            ui.painter().rect_filled(
+                Rect::from_min_size(
+                    Pos2::new(r.left() - 18.0, r.top() - 12.0),
+                    Vec2::new(4.0, r.height() + 24.0),
+                ),
+                CornerRadius {
+                    nw: 8,
+                    sw: 8,
+                    ne: 0,
+                    se: 0,
+                },
+                WARNING,
+            );
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                ui.label(RichText::new(label).font(theme::mono(14.0)).color(WARNING));
+                ui.add(
+                    egui::Label::new(RichText::new(message).font(theme::body(14.0)).color(TEXT_2))
+                        .wrap(),
+                );
+            });
+        });
+}
+
+/// Column width: fixed pixels or a share of the remaining space.
+#[derive(Clone, Copy, Debug)]
+pub enum Col {
+    Px(f32),
+    Fr(f32),
+}
+
+/// Resolves column widths for `total` width with `gap` between columns.
+pub fn col_widths(total: f32, cols: &[Col], gap: f32) -> Vec<f32> {
+    let fixed: f32 = cols
+        .iter()
+        .map(|c| if let Col::Px(w) = c { *w } else { 0.0 })
+        .sum();
+    let frs: f32 = cols
+        .iter()
+        .map(|c| if let Col::Fr(f) = c { *f } else { 0.0 })
+        .sum();
+    let rest = (total - fixed - gap * (cols.len().saturating_sub(1)) as f32).max(0.0);
+    cols.iter()
+        .map(|c| match c {
+            Col::Px(w) => *w,
+            Col::Fr(f) if frs > 0.0 => rest * f / frs,
+            Col::Fr(_) => 0.0,
+        })
+        .collect()
+}
+
+/// Lays out one table row; `cell` draws column `i`. Returns the row's rectangle.
+pub fn table_row(ui: &mut Ui, widths: &[f32], gap: f32, cell: impl FnMut(&mut Ui, usize)) -> Rect {
+    table_row_h(ui, widths, gap, 0.0, cell)
+}
+
+/// Like [`table_row`], with a minimum height so short cells center next to taller ones.
+pub fn table_row_h(
+    ui: &mut Ui,
+    widths: &[f32],
+    gap: f32,
+    min_height: f32,
+    mut cell: impl FnMut(&mut Ui, usize),
+) -> Rect {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        for (i, w) in widths.iter().enumerate() {
+            ui.allocate_ui_with_layout(
+                Vec2::new(*w, min_height),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.set_width(*w);
+                    ui.set_min_height(min_height);
+                    cell(ui, i);
+                },
+            );
+        }
+    })
+    .response
+    .rect
+}
+
+/// Card header: section label on the left, mono text on the right; the text moves below the
+/// label when there is not enough room.
+pub fn card_header(ui: &mut Ui, label: &str, right: &str) {
+    let full = ui.available_width();
+    let upper = label.to_uppercase();
+    let label_w = ui
+        .painter()
+        .layout_no_wrap(upper.clone(), theme::body(12.0), LABEL)
+        .size()
+        .x
+        + 3.0 * upper.chars().count() as f32;
+    let right_w = ui
+        .painter()
+        .layout_no_wrap(right.to_string(), theme::mono(13.0), TEXT_3)
+        .size()
+        .x;
+    let right_text = || RichText::new(right).font(theme::mono(13.0)).color(TEXT_3);
+    if right.is_empty() {
+        section_label(ui, label);
+    } else if label_w + right_w + 24.0 > full {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            section_label(ui, label);
+            ui.label(right_text());
+        });
+    } else {
+        ui.horizontal(|ui| {
+            section_label(ui, label);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(right_text());
+            });
+        });
+    }
+}
+
+/// A centered empty state: big title and a muted sentence.
+pub fn empty_state(ui: &mut Ui, title: &str, text: &str) {
+    ui.add_space(20.0);
+    ui.vertical_centered(|ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        ui.label(
+            RichText::new(title)
+                .font(theme::heading(22.0))
+                .color(theme::TEXT),
+        );
+        ui.add(egui::Label::new(muted(text)).wrap());
+    });
+    ui.add_space(20.0);
+}
+
 /// Formats a count with thousands separators, for example `1,248`.
 pub fn thousands(n: usize) -> String {
     let s = n.to_string();
@@ -402,5 +737,20 @@ mod tests {
         assert_eq!(thousands(999), "999");
         assert_eq!(thousands(1248), "1,248");
         assert_eq!(thousands(1_234_567), "1,234,567");
+    }
+
+    #[test]
+    fn column_widths() {
+        let w = col_widths(
+            500.0,
+            &[Col::Px(24.0), Col::Fr(2.0), Col::Px(56.0), Col::Fr(1.0)],
+            10.0,
+        );
+        assert_eq!(w[0], 24.0);
+        assert_eq!(w[2], 56.0);
+        assert!((w[1] - 260.0).abs() < 1e-3);
+        assert!((w[3] - 130.0).abs() < 1e-3);
+        let w = col_widths(10.0, &[Col::Px(24.0), Col::Fr(1.0)], 10.0);
+        assert_eq!(w[1], 0.0);
     }
 }

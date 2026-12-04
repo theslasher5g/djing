@@ -5,7 +5,12 @@ use std::time::Instant;
 
 use dj_core::check::{self, CheckOptions, IssueGroup, IssueKind};
 use dj_core::config::Config;
-use dj_core::{Workspace, prep, rekordbox, summary};
+use std::collections::{HashMap, HashSet};
+
+use dj_core::config::PlannerConfig;
+use dj_core::finder::{self, FinderOptions};
+use dj_core::sorter::{self, SortOptions};
+use dj_core::{Track, Workspace, bridge, planner, prep, rekordbox, summary};
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -185,6 +190,95 @@ fn bad_input() {
 
     let e = rekordbox::parse_str("<html><body>Hello</body></html>").unwrap_err();
     assert!(e.to_string().contains("COLLECTION"), "{e}");
+}
+
+#[test]
+fn track_finder() {
+    let lib = rekordbox::load(&fixture()).unwrap();
+    let current = lib.resolve("Kaltfront").unwrap();
+    assert_eq!(current.id, "4");
+    let r = finder::suggest(&lib, current, &FinderOptions::default(), &HashMap::new());
+    assert_eq!(
+        r[0].track_id,
+        "5",
+        "{:?}",
+        r.iter().map(|s| &s.reason).collect::<Vec<_>>()
+    );
+    assert_eq!(r[0].reason, "Same key, +1 BPM");
+    // Tracks without BPM (11, 12) never show up; nothing beyond twice the tolerance (8 %).
+    assert!(r.iter().all(|s| s.track_id != "11" && s.track_id != "12"));
+    assert!(r.iter().all(|s| s.tempo.diff_pct.abs() <= 8.0));
+}
+
+#[test]
+fn auto_sorter_on_a_playlist() {
+    let lib = rekordbox::load(&fixture()).unwrap();
+    let pl = lib.playlist("Techno Warmup").unwrap();
+    let pool: Vec<&Track> = lib.playlist_tracks(pl).collect();
+    let opts = SortOptions::for_pool(&pool);
+    assert_eq!(
+        (opts.start_bpm, opts.end_bpm, opts.length),
+        (128.0, 137.0, 9)
+    );
+    let r = sorter::sort(&pool, &opts);
+    assert_eq!(r.order.len(), 9);
+    assert!(
+        r.order.windows(2).all(|w| w[0].bpm <= w[1].bpm),
+        "{}",
+        sorter::export_text("x", &r, &lib)
+    );
+    // All BPMs differ, so a rising order is fixed and 4 of 8 is the best possible.
+    assert_eq!(r.harmonic, 4, "{}", r.headline());
+    let text = sorter::export_text("Techno Warmup", &r, &lib);
+    assert!(
+        text.contains("1. Taktgeber - Metronom  [128 BPM · 12B]"),
+        "{text}"
+    );
+}
+
+#[test]
+fn bridge_from_techno_to_bounce() {
+    let lib = rekordbox::load(&fixture()).unwrap();
+    let pool: Vec<&Track> = lib.tracks.iter().collect();
+    let from = lib.track("4").unwrap();
+    let to = lib.track("24").unwrap();
+    let b = bridge::build(&pool, from, to, None, &HashSet::new()).unwrap();
+    assert_eq!(b.steps.len(), 4);
+    let bpms: Vec<f64> = std::iter::once(b.from_bpm)
+        .chain(b.steps.iter().map(|s| s.bpm))
+        .chain([b.end.bpm])
+        .collect();
+    assert!(bpms.windows(2).all(|w| w[1] >= w[0]), "{bpms:?}");
+    let (ok, all) = b.harmonic();
+    assert!(ok >= 3, "{ok} of {all}");
+}
+
+#[test]
+fn set_planner_and_storage() {
+    let lib = rekordbox::load(&fixture()).unwrap();
+    let pl = lib.playlist("Club Night").unwrap();
+    let items: Vec<_> = lib.playlist_tracks(pl).map(planner::item_for).collect();
+    let dir = tempfile::tempdir().unwrap();
+    let ws = Workspace::in_dir(dir.path());
+    let mut db = ws.db().unwrap();
+    db.set_energy("16", Some(5)).unwrap();
+    db.set_energy("18", Some(1)).unwrap();
+    let id = db.save_set("Club Night", &items).unwrap();
+    let loaded = db.set_items(id).unwrap();
+    let p = planner::plan(
+        &lib,
+        &loaded,
+        &db.energies().unwrap(),
+        &PlannerConfig::default(),
+    );
+    assert_eq!(p.rows.len(), 11);
+    assert!(
+        p.warnings
+            .iter()
+            .any(|w| w.position == 7 && w.kind == planner::WarningKind::EnergyDrop)
+    );
+    let text = planner::export_text("Club Night", &p);
+    assert!(text.contains("Warnings:"));
 }
 
 fn large_xml(n: usize) -> String {

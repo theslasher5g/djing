@@ -12,6 +12,46 @@ use crate::error::{Error, Result};
 pub struct Config {
     pub check: CheckConfig,
     pub prep: PrepConfig,
+    pub finder: FinderConfig,
+    pub planner: PlannerConfig,
+}
+
+/// Defaults for the Track Finder, Auto Sorter and Bridge Builder.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FinderConfig {
+    /// BPM tolerance in percent of the current track's tempo.
+    pub tolerance_pct: f64,
+    /// Count half-time and double-time tracks as tempo matches.
+    pub half_double: bool,
+}
+
+impl Default for FinderConfig {
+    fn default() -> Self {
+        Self {
+            tolerance_pct: 4.0,
+            half_double: true,
+        }
+    }
+}
+
+/// Warning limits for the Set Planner.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlannerConfig {
+    /// A tempo change above this many BPM between two tracks gives a warning.
+    pub max_bpm_jump: f64,
+    /// An energy drop of more than this many levels gives a warning.
+    pub max_energy_drop: u8,
+}
+
+impl Default for PlannerConfig {
+    fn default() -> Self {
+        Self {
+            max_bpm_jump: 6.0,
+            max_energy_drop: 2,
+        }
+    }
 }
 
 /// Settings for `dj check`.
@@ -110,6 +150,10 @@ mod tests {
         let c = Config::from_toml("").unwrap();
         assert_eq!(c.check.min_bitrate_mp3, 256);
         assert!(c.prep.intro.names.contains(&"intro".to_string()));
+        assert_eq!(c.finder.tolerance_pct, 4.0);
+        assert!(c.finder.half_double);
+        assert_eq!(c.planner.max_bpm_jump, 6.0);
+        assert_eq!(c.planner.max_energy_drop, 2);
     }
 
     #[test]

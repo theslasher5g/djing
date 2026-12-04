@@ -89,3 +89,48 @@ and is tested only against the synthetic fixture. Please put a real export in `s
 - Pages of later phases show a styled "Coming in a later phase" empty state.
 - Windows release builds hide the console window (`windows_subsystem = "windows"`). The window icon is drawn in
   code; an `.exe` file icon would need a resource build step and is left out for now.
+
+## Phase 2: Track Finder and set planning
+
+- **Camelot compatibility** follows the brief exactly: same key, number ±1 with the same letter (12 ↔ 1 wraps),
+  same number with the other letter. "Energy boost" moves (+2, +7) count as clashes. Tests cover all 24 keys.
+- **Track Finder score (0–100):** key 45 points (same 100 %, ±1 90 %, A/B swap 80 %, unknown 40 %, clash 0),
+  tempo 35 (100 % at equal tempo, 50 % at the tolerance, 0 at twice the tolerance; half-/double-time hits × 0.85),
+  genre 10 (unknown counts half), play count 10 (logarithmic, relative to your most played track). More plays
+  rank higher because they are proven floor tracks; the weight is small so new tracks still show up.
+  A rated transition note adds `(rating − 3) × 3` points. Tracks beyond twice the tolerance are not listed, so
+  the "big jump" hint in the mock-up appears between 1× and 2× the tolerance. Several versions of one song
+  (same normalized title and artist) are listed once, the best match. Tracks without BPM are never suggested.
+- **Track search** (`dj next Kaltfront`, pickers in the app): TrackID first, then every word must appear in
+  artist or title (accents and case ignored). Ambiguous words give a list of TrackIDs instead of a guess.
+- **Energy is per track, not per set.** A track's energy rarely changes between sets, and the Track Finder can
+  show it. It is stored in `dj.db` (`track_energy`). Tracks without energy count as 3 and are shown in the
+  label color with a hover note.
+- **Planner warnings:** tempo jump above 6 BPM (half-/double-time counts at its matching tempo, so 70 → 140 is
+  fine), key clash (only when both keys are known), energy drop of more than 2 levels, track missing from the
+  current export. Limits in `dj.toml` under `[planner]`.
+- **Saved sets** store TrackIDs and an "Artist - Title" label, so a set still reads well if a track leaves the
+  export. Saving under an existing name replaces that set. Export as text includes the warnings.
+- **Reordering** in the Set Planner: drag the grip dots, or click a title for Move up / Move down (keyboard and
+  screen-reader friendly), energy 1–5 and Remove.
+- **Chart:** drawn with egui's painter in the mock-up's 640 × 280 coordinate system, scaled to the card. The BPM
+  line uses the set's own range (shown in the legend as "BPM 130–150") instead of a second axis, which would
+  crowd the chart. Hovering shows the track; screen readers get a summary with the warned positions.
+- **Auto Sorter algorithm** (details in `crates/core/src/sorter.rs`): target tempo per slot on a line from start
+  to end BPM; cost = tempo distance + weighted key cost + a falling-tempo penalty that is higher than any key
+  cost, so the ramp always rises and keys are optimized within it. Start: per slot the unused track closest to
+  the target tempo (keys only break near-ties), sorted by tempo. Then local improvement with swaps, moves
+  within 12 slots and replacements from the unused pool until nothing improves (max. 60 passes). A 1000-track
+  playlist sorts in well under a second. Deterministic.
+  Harmonic priority slider maps to the key weight (0.5 to 5). Default range and length come from the playlist.
+- **Bridge Builder:** 2–4 tracks; "Auto" uses steps of about 3 BPM. A dynamic program over the 150 closest
+  tracks per slot minimizes squared distance to the even ramp + key cost + a penalty for steps above 6 BPM or
+  tempo going backwards. "Find another bridge" leaves out the tracks of earlier suggestions; when no new bridge
+  exists it starts over and says so. Uses the whole collection in the app; `dj bridge --within` limits it to a
+  playlist.
+- **Transition notes** are keyed by (from TrackID, to TrackID): mixing A → B can work while B → A does not. The
+  date is set on every save. Shown under the reason in the Track Finder (click a result to edit).
+- **Table widths:** the mock-ups give the Finder and Sorter tables a minimum width of 520/500 px. At the default
+  1360 px window the cards are narrower, so the minimum is 440 px; below that the table scrolls sideways.
+- **Start options** (`--track`, `--set`, `--playlist`, `--from`, `--to`) open a page with data. They make
+  screenshots and quick starts easy and are applied once the collection has loaded.

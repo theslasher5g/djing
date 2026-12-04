@@ -3,11 +3,14 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
+use std::collections::HashMap;
+
 use dj_core::check::{CheckOptions, CheckReport, IssueGroup, IssueKind};
-use dj_core::db::{BackupStatus, ImportRecord};
+use dj_core::config::Config;
+use dj_core::db::{BackupStatus, ImportRecord, SetInfo, SetItem, TransitionNote};
 use dj_core::prep::PrepReport;
 use dj_core::summary::Summary;
-use dj_core::{Workspace, prep, summary};
+use dj_core::{Library, Workspace, prep, summary};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, Frame, Layout, Margin, Pos2, RichText, Role, Sense,
     Stroke, Ui, Vec2, WidgetInfo,
@@ -179,12 +182,46 @@ const NAV: [Nav; 19] = [
     Nav::Link(Page::Reels),
 ];
 
+/// Start options from the command line (`kovar --page finder --track Kaltfront`).
+#[derive(Clone, Debug, Default)]
+pub struct StartOptions {
+    pub page: Option<Page>,
+    /// Current track of the Track Finder (TrackID or search words).
+    pub track: Option<String>,
+    /// Saved set to open in the Set Planner.
+    pub set: Option<String>,
+    /// Source playlist of the Auto Sorter (runs it right away).
+    pub playlist: Option<String>,
+    /// Start and end track of the Bridge Builder.
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
 /// Everything computed from the current export.
 pub struct Loaded {
     pub path: PathBuf,
+    pub lib: Library,
+    pub config: Config,
     pub summary: Summary,
     pub check: CheckReport,
     pub prep: PrepReport,
+}
+
+/// Your own data from `dj.db`: energy levels, transition notes, saved sets.
+#[derive(Default)]
+pub struct UserData {
+    pub energies: HashMap<String, u8>,
+    pub notes: Vec<TransitionNote>,
+    pub sets: Vec<SetInfo>,
+}
+
+impl UserData {
+    /// The note for mixing `from` into `to`, if any.
+    pub fn note(&self, from: &str, to: &str) -> Option<&TransitionNote> {
+        self.notes
+            .iter()
+            .find(|n| n.from_id == from && n.to_id == to)
+    }
 }
 
 /// Feedback shown at the top of the main area.
@@ -207,6 +244,34 @@ pub enum Action {
     Restore(IssueKind, String),
     ExportCsv,
     DismissFlash,
+    SaveNote {
+        from: String,
+        to: String,
+        text: String,
+        rating: Option<u8>,
+    },
+    DeleteNote {
+        from: String,
+        to: String,
+    },
+    SetEnergy(String, Option<u8>),
+    SaveSet,
+    LoadSet(i64),
+    DeleteSet(i64),
+    NewSet,
+    /// Replace the Set Planner's tracks and open it.
+    OpenInPlanner {
+        name: String,
+        items: Vec<SetItem>,
+    },
+    /// Append one track to the Set Planner.
+    AddToSet(String),
+    /// Save text through a file dialog.
+    ExportText {
+        title: String,
+        file_name: String,
+        text: String,
+    },
 }
 
 /// Prep table filter.
@@ -227,6 +292,10 @@ pub struct ViewState {
     pub prep_filter: PrepFilter,
     pub prep_search: String,
     pub prep_limit: usize,
+    pub finder: pages::finder::FinderView,
+    pub planner: pages::planner::PlannerView,
+    pub sorter: pages::sorter::SorterView,
+    pub bridge: pages::bridge::BridgeView,
 }
 
 impl Default for ViewState {
@@ -240,6 +309,10 @@ impl Default for ViewState {
             prep_filter: PrepFilter::Incomplete,
             prep_search: String::new(),
             prep_limit: PAGE_ROWS,
+            finder: Default::default(),
+            planner: Default::default(),
+            sorter: Default::default(),
+            bridge: Default::default(),
         }
     }
 }
@@ -256,6 +329,9 @@ pub struct Shared<'a> {
     pub last_import: Option<&'a ImportRecord>,
     pub busy: Option<&'a str>,
     pub files_hovered: bool,
+    pub user: &'a UserData,
+    /// Changes whenever the collection or your data changes (for caches in pages).
+    pub generation: u64,
 }
 
 enum Job {
@@ -280,6 +356,10 @@ pub struct KovarApp {
     last_import: Option<ImportRecord>,
     job: Option<(Receiver<JobOutput>, String)>,
     ctx: egui::Context,
+    pub(crate) user: UserData,
+    generation: u64,
+    /// Start options that need the collection; applied once it is loaded.
+    pending: Option<StartOptions>,
 }
 
 impl KovarApp {
@@ -298,6 +378,9 @@ impl KovarApp {
             last_import: None,
             job: None,
             ctx: ctx.clone(),
+            user: UserData::default(),
+            generation: 0,
+            pending: None,
         };
         match app.ws.db() {
             Ok(db) => {
@@ -326,6 +409,23 @@ impl KovarApp {
             self.backup = db.backup_status().ok();
             self.last_import = db.last_import().ok().flatten();
         }
+        self.refresh_user();
+    }
+
+    /// Reloads energy levels, notes and saved sets from `dj.db`.
+    fn refresh_user(&mut self) {
+        let loaded = self.ws.db().and_then(|db| {
+            Ok(UserData {
+                energies: db.energies()?,
+                notes: db.notes()?,
+                sets: db.sets()?,
+            })
+        });
+        match loaded {
+            Ok(u) => self.user = u,
+            Err(e) => self.flash = Some(Flash::Error(e.to_string())),
+        }
+        self.generation += 1;
     }
 
     fn start_job(&mut self, job: Job) {
@@ -379,16 +479,84 @@ impl KovarApp {
                         loaded.path.display()
                     )));
                 }
+                self.view.finder.tolerance = loaded.config.finder.tolerance_pct.clamp(1.0, 10.0);
+                self.view.finder.half_double = loaded.config.finder.half_double;
                 self.data = Some(loaded);
             }
             Err(e) => self.flash = Some(Flash::Error(e)),
         }
         self.refresh_settings();
+        self.apply_pending();
     }
 
-    /// Opens a page directly (used by the `--page` start option).
-    pub fn open(&mut self, page: Page) {
-        self.page = page;
+    /// Applies start options. Those that need the collection wait until it is loaded.
+    pub fn start_with(&mut self, start: StartOptions) {
+        if let Some(p) = start.page {
+            self.page = p;
+        }
+        if let Some(name) = &start.set {
+            match self
+                .user
+                .sets
+                .iter()
+                .find(|s| s.name.eq_ignore_ascii_case(name.trim()))
+            {
+                Some(s) => {
+                    let id = s.id;
+                    self.apply(Action::LoadSet(id));
+                }
+                None => {
+                    self.flash = Some(Flash::Error(format!("No saved set \"{name}\".")));
+                }
+            }
+        }
+        self.pending = Some(start);
+        if self.data.is_some() {
+            self.apply_pending();
+        }
+    }
+
+    fn apply_pending(&mut self) {
+        let (Some(start), Some(data)) = (self.pending.take(), self.data.as_ref()) else {
+            return;
+        };
+        let lib = &data.lib;
+        let mut errors = Vec::new();
+        let mut resolve = |q: &Option<String>| -> Option<String> {
+            let q = q.as_ref()?;
+            match lib.resolve(q) {
+                Ok(t) => Some(t.id.clone()),
+                Err(e) => {
+                    errors.push(e.to_string());
+                    None
+                }
+            }
+        };
+        if let Some(id) = resolve(&start.track) {
+            self.view.finder.set_current(id);
+        }
+        if let Some(id) = resolve(&start.from) {
+            self.view.bridge.set(pages::bridge::Side::From, id);
+        }
+        if let Some(id) = resolve(&start.to) {
+            self.view.bridge.set(pages::bridge::Side::To, id);
+        }
+        if let Some(name) = &start.playlist {
+            match lib.playlist(name) {
+                Some(p) => {
+                    let pool: Vec<&dj_core::Track> = lib.playlist_tracks(p).collect();
+                    let sorter = &mut self.view.sorter;
+                    sorter.choose(p.full_path(), &pool);
+                    if let Ok(opts) = sorter.options() {
+                        sorter.result = Some((p.full_path(), dj_core::sorter::sort(&pool, &opts)));
+                    }
+                }
+                None => errors.push(format!("No playlist \"{name}\" in the export.")),
+            }
+        }
+        if !errors.is_empty() {
+            self.flash = Some(Flash::Error(errors.join(" ")));
+        }
     }
 
     /// Draws one frame. Separate from [`eframe::App::ui`] so tests can run it headless.
@@ -415,6 +583,8 @@ impl KovarApp {
             last_import: self.last_import.as_ref(),
             busy: self.job.as_ref().map(|(_, l)| l.as_str()),
             files_hovered: hovering,
+            user: &self.user,
+            generation: self.generation,
         };
         let page = self.page;
         let flash = self.flash.clone();
@@ -475,6 +645,30 @@ impl KovarApp {
                                     Page::Prep => {
                                         pages::prep::show(ui, &shared, view, &mut actions)
                                     }
+                                    Page::Finder => pages::finder::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.finder,
+                                        &mut actions,
+                                    ),
+                                    Page::Planner => pages::planner::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.planner,
+                                        &mut actions,
+                                    ),
+                                    Page::Sorter => pages::sorter::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.sorter,
+                                        &mut actions,
+                                    ),
+                                    Page::Bridge => pages::bridge::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.bridge,
+                                        &mut actions,
+                                    ),
                                     other => pages::placeholder::show(ui, other),
                                 }
                             });
@@ -543,7 +737,144 @@ impl KovarApp {
             }
             Action::ExportCsv => self.export_csv(),
             Action::DismissFlash => self.flash = None,
+            Action::SaveNote {
+                from,
+                to,
+                text,
+                rating,
+            } => {
+                let res = self
+                    .ws
+                    .db()
+                    .and_then(|db| db.save_note(&from, &to, &text, rating));
+                self.after_db(res, "Note saved.");
+            }
+            Action::DeleteNote { from, to } => {
+                let res = self
+                    .ws
+                    .db()
+                    .and_then(|db| db.delete_note(&from, &to).map(|_| ()));
+                self.after_db(res, "Note deleted.");
+            }
+            Action::SetEnergy(id, energy) => {
+                let res = self.ws.db().and_then(|db| db.set_energy(&id, energy));
+                if let Err(e) = res {
+                    self.flash = Some(Flash::Error(e.to_string()));
+                }
+                self.refresh_user();
+            }
+            Action::SaveSet => self.save_set(),
+            Action::LoadSet(id) => {
+                let res = self.ws.db().and_then(|db| db.set_items(id));
+                match res {
+                    Ok(items) => {
+                        let name = self
+                            .user
+                            .sets
+                            .iter()
+                            .find(|s| s.id == id)
+                            .map(|s| s.name.clone())
+                            .unwrap_or_default();
+                        self.view.planner.load(id, name, items);
+                        self.flash = None;
+                    }
+                    Err(e) => self.flash = Some(Flash::Error(e.to_string())),
+                }
+            }
+            Action::DeleteSet(id) => {
+                let name = self
+                    .user
+                    .sets
+                    .iter()
+                    .find(|s| s.id == id)
+                    .map(|s| s.name.clone())
+                    .unwrap_or_default();
+                let res = self.ws.db().and_then(|db| db.delete_set(id));
+                if self.view.planner.set_id == Some(id) {
+                    self.view.planner.set_id = None;
+                    self.view.planner.dirty = true;
+                }
+                self.after_db(res, &format!("Deleted the saved set \"{name}\"."));
+            }
+            Action::NewSet => {
+                self.view.planner = pages::planner::PlannerView::default();
+            }
+            Action::OpenInPlanner { name, items } => {
+                self.view.planner = pages::planner::PlannerView::default();
+                self.view.planner.name = name;
+                self.view.planner.items = items;
+                self.view.planner.dirty = true;
+                self.page = Page::Planner;
+            }
+            Action::AddToSet(id) => {
+                if let Some(t) = self.data.as_ref().and_then(|d| d.lib.track(&id)) {
+                    self.view.planner.items.push(dj_core::planner::item_for(t));
+                    self.view.planner.dirty = true;
+                    self.flash = Some(Flash::Notice(format!(
+                        "Added {} to the Set Planner ({} tracks).",
+                        t.display_name(),
+                        self.view.planner.items.len()
+                    )));
+                }
+            }
+            Action::ExportText {
+                title,
+                file_name,
+                text,
+            } => {
+                let Some(path) = rfd::FileDialog::new()
+                    .set_title(title)
+                    .set_file_name(file_name)
+                    .add_filter("Text", &["txt"])
+                    .save_file()
+                else {
+                    return;
+                };
+                self.flash = Some(match std::fs::write(&path, text) {
+                    Ok(()) => Flash::Notice(format!("Saved {}", path.display())),
+                    Err(e) => Flash::Error(format!("Could not write {}: {e}", path.display())),
+                });
+            }
         }
+    }
+
+    /// Shows the result of a database change and reloads your data.
+    fn after_db(&mut self, res: dj_core::Result<()>, notice: &str) {
+        self.flash = Some(match res {
+            Ok(()) => Flash::Notice(notice.to_string()),
+            Err(e) => Flash::Error(e.to_string()),
+        });
+        self.refresh_user();
+    }
+
+    fn save_set(&mut self) {
+        let planner = &self.view.planner;
+        if planner.name.trim().is_empty() {
+            self.flash = Some(Flash::Error(
+                "Give the set a name first (field \"Set name\" above the chart).".into(),
+            ));
+            return;
+        }
+        if planner.items.is_empty() {
+            self.flash = Some(Flash::Error("The set has no tracks yet.".into()));
+            return;
+        }
+        let name = planner.name.trim().to_string();
+        let items = planner.items.clone();
+        let res = self.ws.db().and_then(|mut db| db.save_set(&name, &items));
+        match res {
+            Ok(id) => {
+                self.view.planner.set_id = Some(id);
+                self.view.planner.name = name.clone();
+                self.view.planner.dirty = false;
+                self.flash = Some(Flash::Notice(format!(
+                    "Saved the set \"{name}\" with {} tracks.",
+                    items.len()
+                )));
+            }
+            Err(e) => self.flash = Some(Flash::Error(e.to_string())),
+        }
+        self.refresh_user();
     }
 
     fn update_ignored(
@@ -615,7 +946,7 @@ fn compute(ws: &Workspace, job: Job, check_files: bool) -> dj_core::Result<Loade
     let check = ws.check(
         &lib,
         &CheckOptions {
-            config: config.check,
+            config: config.check.clone(),
             check_files,
         },
     )?;
@@ -623,6 +954,8 @@ fn compute(ws: &Workspace, job: Job, check_files: bool) -> dj_core::Result<Loade
     let summary = summary::summarize(&lib);
     Ok(Loaded {
         path,
+        lib,
+        config,
         summary,
         check,
         prep,
@@ -737,6 +1070,12 @@ fn page_header(ui: &mut Ui, page: Page, shared: &Shared<'_>, actions: &mut Vec<A
                 && widgets::secondary_button(ui, shared.accent, "Import new export").clicked()
             {
                 actions.push(Action::Go(Page::Home));
+            }
+            if page == Page::Planner
+                && shared.data.is_some()
+                && widgets::primary_button(ui, shared.accent, "Save set").clicked()
+            {
+                actions.push(Action::SaveSet);
             }
         });
     });
@@ -960,5 +1299,197 @@ mod tests {
         .unwrap();
         let text = std::fs::read_to_string(&out).unwrap();
         assert_eq!(text.lines().count(), 4);
+    }
+
+    #[test]
+    fn phase_two_pages_render_in_every_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        app.view.lib_check_files = false;
+        app.apply(Action::Import(fixture()));
+        app.wait_for_job();
+
+        // Track Finder: picker, results, open note editor.
+        app.page = Page::Finder;
+        frame(&ctx, &mut app);
+        app.view.finder.query = "kalt".into();
+        frame(&ctx, &mut app);
+        app.view.finder.set_current("4".into());
+        frame(&ctx, &mut app);
+        app.view.finder.open = Some("5".into());
+        frame(&ctx, &mut app);
+        app.view.finder.set_current("11".into()); // no BPM
+        frame(&ctx, &mut app);
+
+        // Set Planner: empty, then a playlist with a selected row.
+        app.page = Page::Planner;
+        frame(&ctx, &mut app);
+        let lib = &app.data.as_ref().unwrap().lib;
+        let pl = lib.playlist("Club Night").unwrap();
+        let items: Vec<_> = lib
+            .playlist_tracks(pl)
+            .map(dj_core::planner::item_for)
+            .collect();
+        app.apply(Action::OpenInPlanner {
+            name: "Club Night".into(),
+            items,
+        });
+        assert_eq!(app.page, Page::Planner);
+        app.view.planner.selected = Some(2);
+        frame(&ctx, &mut app);
+        app.view.planner.items.push(dj_core::db::SetItem {
+            track_id: "gone".into(),
+            label: "Old - Track".into(),
+        });
+        frame(&ctx, &mut app);
+
+        // Auto Sorter: before and after a run.
+        app.page = Page::Sorter;
+        frame(&ctx, &mut app);
+        let lib = &app.data.as_ref().unwrap().lib;
+        let pl = lib.playlist("Techno to Bounce").unwrap();
+        let pool: Vec<&dj_core::Track> = lib.playlist_tracks(pl).collect();
+        app.view.sorter.choose(pl.full_path(), &pool);
+        let opts = app.view.sorter.options().unwrap();
+        let result = dj_core::sorter::sort(&pool, &opts);
+        app.view.sorter.result = Some((pl.full_path(), result));
+        frame(&ctx, &mut app);
+
+        // Bridge Builder: empty, result, another bridge, error.
+        app.page = Page::Bridge;
+        frame(&ctx, &mut app);
+        app.view.bridge.set(pages::bridge::Side::From, "4".into());
+        app.view.bridge.set(pages::bridge::Side::To, "24".into());
+        frame(&ctx, &mut app);
+        assert!(matches!(app.view.bridge.result, Some(Ok(_))));
+        app.view.bridge.count = Some(2);
+        app.view.bridge.dirty = true;
+        frame(&ctx, &mut app);
+        app.view.bridge.set(pages::bridge::Side::To, "11".into()); // no BPM
+        frame(&ctx, &mut app);
+        assert!(matches!(app.view.bridge.result, Some(Err(_))));
+        assert!(
+            !matches!(app.flash, Some(Flash::Error(_))),
+            "{:?}",
+            app.flash
+        );
+    }
+
+    #[test]
+    fn notes_energy_and_sets_are_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_ctx, mut app) = app_in(dir.path());
+        app.view.lib_check_files = false;
+        app.apply(Action::Import(fixture()));
+        app.wait_for_job();
+
+        app.apply(Action::SaveNote {
+            from: "4".into(),
+            to: "5".into(),
+            text: "long blend".into(),
+            rating: Some(5),
+        });
+        assert_eq!(app.user.note("4", "5").map(|n| n.rating), Some(Some(5)));
+        app.apply(Action::SetEnergy("4".into(), Some(5)));
+        assert_eq!(app.user.energies.get("4"), Some(&5));
+
+        // Saving needs a name.
+        app.apply(Action::AddToSet("4".into()));
+        app.apply(Action::AddToSet("5".into()));
+        app.apply(Action::SaveSet);
+        assert!(matches!(app.flash, Some(Flash::Error(_))));
+        app.view.planner.name = "Warm-up".into();
+        app.apply(Action::SaveSet);
+        assert!(
+            matches!(app.flash, Some(Flash::Notice(_))),
+            "{:?}",
+            app.flash
+        );
+        let id = app.view.planner.set_id.unwrap();
+        assert!(!app.view.planner.dirty);
+        app.apply(Action::NewSet);
+        assert!(app.view.planner.items.is_empty());
+        app.apply(Action::LoadSet(id));
+        assert_eq!(app.view.planner.items.len(), 2);
+        assert_eq!(app.view.planner.name, "Warm-up");
+
+        // Everything is still there after a restart.
+        let (_ctx2, app2) = app_in(dir.path());
+        assert_eq!(app2.user.sets.len(), 1);
+        assert_eq!(app2.user.notes.len(), 1);
+        assert_eq!(app2.user.energies.len(), 1);
+
+        app.apply(Action::DeleteNote {
+            from: "4".into(),
+            to: "5".into(),
+        });
+        assert!(app.user.note("4", "5").is_none());
+        app.apply(Action::DeleteSet(id));
+        assert!(app.user.sets.is_empty());
+        assert_eq!(app.view.planner.set_id, None);
+    }
+
+    #[test]
+    fn start_options_wait_for_the_collection() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let (_ctx, mut app) = app_in(dir.path());
+            app.apply(Action::Import(fixture()));
+            app.wait_for_job();
+        }
+        let (ctx, mut app) = app_in(dir.path());
+        app.start_with(StartOptions {
+            page: Some(Page::Sorter),
+            track: Some("Kaltfront".into()),
+            playlist: Some("Techno Warmup".into()),
+            from: Some("4".into()),
+            to: Some("nothing like this".into()),
+            ..Default::default()
+        });
+        assert_eq!(app.page, Page::Sorter);
+        app.wait_for_job();
+        assert_eq!(app.view.finder.current.as_deref(), Some("4"));
+        assert!(app.view.sorter.result.is_some());
+        assert_eq!(app.view.bridge.from.as_deref(), Some("4"));
+        assert!(matches!(&app.flash, Some(Flash::Error(m)) if m.contains("No track matches")));
+        frame(&ctx, &mut app);
+    }
+
+    #[test]
+    fn planner_reorders() {
+        let mut v = pages::planner::PlannerView::default();
+        for id in ["a", "b", "c"] {
+            v.items.push(dj_core::db::SetItem {
+                track_id: id.into(),
+                label: id.into(),
+            });
+        }
+        v.move_item(0, 2);
+        let ids: Vec<&str> = v.items.iter().map(|i| i.track_id.as_str()).collect();
+        assert_eq!(ids, ["b", "c", "a"]);
+        assert_eq!(v.selected, Some(2));
+        v.move_item(5, 0);
+        v.remove(0);
+        assert_eq!(v.items.len(), 2);
+        assert!(v.dirty);
+    }
+
+    #[test]
+    fn sorter_input_is_checked() {
+        let mut v = pages::sorter::SorterView {
+            start: "130".into(),
+            end: "142,5".into(),
+            length: "14".into(),
+            ..Default::default()
+        };
+        let o = v.options().unwrap();
+        assert_eq!((o.start_bpm, o.end_bpm, o.length), (130.0, 142.5, 14));
+        v.length = "0".into();
+        assert!(v.options().is_err());
+        v.length = "10".into();
+        v.start = "fast".into();
+        assert!(v.options().unwrap_err().contains("Start BPM"));
+        v.start = "20".into();
+        assert!(v.options().is_err());
     }
 }
