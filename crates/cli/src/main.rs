@@ -248,8 +248,31 @@ enum Command {
         #[arg(long, default_value = "open")]
         status: String,
     },
+    /// Calculators: bars to time, loop length, BPM with pitch (4/4 time).
+    Calc {
+        #[command(subcommand)]
+        what: CalcCommand,
+    },
     /// Print an example config (dj.toml) with every default value.
     Config,
+}
+
+#[derive(Subcommand)]
+enum CalcCommand {
+    /// How long a number of bars lasts: `dj calc bars 134 32`.
+    Bars { bpm: String, bars: String },
+    /// How long a loop of N beats lasts: `dj calc loop 140 16` (fractions like 1/4 work).
+    Loop { bpm: String, beats: String },
+    /// Tempo with the pitch fader, plus half- and double-time: `dj calc bpm 136 +4`.
+    Bpm {
+        bpm: String,
+        /// Pitch in percent, for example +4 or -2.5.
+        #[arg(allow_hyphen_values = true, default_value = "0")]
+        pitch: String,
+        /// Also show the pitch needed to reach this tempo.
+        #[arg(long, value_name = "BPM")]
+        to: Option<String>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -286,6 +309,7 @@ fn run(cli: Cli) -> Result<()> {
             | Command::Loudness { .. }
             | Command::Practice { .. }
             | Command::Wishlist { .. }
+            | Command::Calc { .. }
     ) {
         warn_if_backup_due(&ws);
     }
@@ -398,6 +422,7 @@ fn run(cli: Cli) -> Result<()> {
             source,
             status,
         } => cmd_wishlist(&ws, add, [&artist, &bpm, &key, &source], &status),
+        Command::Calc { what } => cmd_calc(what),
         Command::Config => {
             println!("# dj.toml: every value is optional.");
             print!("{}", Config::example_toml());
@@ -506,6 +531,38 @@ fn cmd_wishlist(
             w.title,
             w.source
         );
+    }
+    Ok(())
+}
+
+fn cmd_calc(what: CalcCommand) -> Result<()> {
+    use dj_core::calc;
+    match what {
+        CalcCommand::Bars { bpm, bars } => {
+            let r = calc::bars_to_time_from(&bpm, &bars)?;
+            println!("Duration: {}", r.duration_text());
+            println!("One bar:  {}", r.bar_text());
+        }
+        CalcCommand::Loop { bpm, beats } => {
+            let r = calc::loop_length_from(&bpm, &beats)?;
+            println!("Duration: {}", r.duration_text());
+            println!("In bars:  {}", r.bars_text());
+        }
+        CalcCommand::Bpm { bpm, pitch, to } => {
+            let r = calc::convert_from(&bpm, &pitch)?;
+            println!("With pitch:  {}", calc::bpm_text(r.pitched));
+            println!("Half-time:   {}", calc::bpm_text(r.half));
+            println!("Double-time: {}", calc::bpm_text(r.double));
+            if let Some(to) = to {
+                let target = calc::convert_from(&to, "")?.pitched;
+                let from = r.half * 2.0;
+                println!(
+                    "Pitch to reach {}: {:+.2} %",
+                    calc::bpm_text(target),
+                    calc::pitch_for(from, target)
+                );
+            }
+        }
     }
     Ok(())
 }

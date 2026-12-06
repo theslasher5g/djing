@@ -212,3 +212,21 @@ and is tested only against the synthetic fixture. Please put a real export in `s
 - **CLI:** `dj practice` and `dj wishlist` show the same data and can add entries; ticking checklist items is
   left to the app, because it is a click-through task.
 
+## Phase 5: Calculators
+
+- **No JavaScript:** the brief asks for "plain JavaScript on the page", but the toolbox is a native app, so the
+  page calls the formulas in `dj_core::calc` directly every frame. Results update while you type, and the app
+  and the CLI (`dj calc`) use the same tested code.
+- **4/4 time** everywhere (4 beats per bar), as in techno and bounce.
+- **Input:** decimal point or comma (`136,5`), a leading `+` (`+4`) and fractions for loops (`1/4` beat).
+  Tempo 20–400 BPM, bars and beats more than 0 and at most 10 000, pitch between -100 % and +100 % (rekordbox
+  "WIDE"); an empty pitch means 0 %. A wrong field shows "–" in the results and an English warning row in the
+  card, the other cards keep working.
+- **Formats:** "Bars to time" shows `M:SS` (as in the mock-up, `0:57`) and one bar in seconds with two
+  decimals. Loop durations below one minute are seconds with two decimals (`6.86 s`), longer ones `M:SS`.
+  Loop bars are named as fractions up to 1/16 (`1/4 bar`), otherwise up to two decimals (`2.5 bars`).
+- **BPM converter:** "With pitch" is `BPM × (1 + pitch / 100)`. Half-time and double-time are of the track's
+  own tempo, as in the mock-up (136 at +4 % shows 68 and 272). The CLI also prints the pitch needed to reach a
+  target tempo (`dj calc bpm 136 --to 140` gives +2.94 %).
+- The fields start with the mock-up values and are not saved; the calculators need no collection.
+

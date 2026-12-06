@@ -1039,6 +1039,32 @@ pub fn check_item(ui: &mut Ui, value: &mut bool, label: &str, accent: Color32) -
     resp
 }
 
+/// Result row of the calculators: `--surface-2`, label left, value right (big values 26 px mono).
+pub fn result_row(ui: &mut Ui, label: &str, value: &str, big: Option<Color32>) -> Response {
+    Frame::new()
+        .fill(SURFACE_2)
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::symmetric(16, 14))
+        .show(ui, |ui| {
+            let h = if big.is_some() { 32.0 } else { 18.0 };
+            let size = Vec2::new(ui.available_width(), h);
+            ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+                ui.set_min_size(size);
+                ui.label(RichText::new(label).font(theme::body(14.0)).color(TEXT_2));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let text = match big {
+                        Some(color) => RichText::new(value).font(theme::mono(26.0)).color(color),
+                        None => RichText::new(value).font(theme::mono(14.0)).color(TEXT_2),
+                    };
+                    ui.label(text)
+                })
+                .inner
+            })
+            .inner
+        })
+        .inner
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

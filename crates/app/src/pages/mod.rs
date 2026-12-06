@@ -1,6 +1,7 @@
 //! One module per screen, plus helpers shared by several screens.
 
 pub mod bridge;
+pub mod calc;
 pub mod finder;
 pub mod gig;
 pub mod home;

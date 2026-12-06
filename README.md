@@ -37,6 +37,7 @@ dj loudness <file.wav> [--out result.txt]        LUFS, loudness range, true peak
 dj practice [--add 45 --goal "Long blends" --notes "…" --rating 4 --date 2026-12-05]
                                   streak, week total, last 7 days; save a practice session
 dj wishlist [--add "Title" --artist … --bpm 142 --key 8A --source Bandcamp] [--status open|bought|dropped|all]
+dj calc bars 134 32 | dj calc loop 140 1/4 | dj calc bpm 136 +4 [--to 140]   calculators (4/4)
 dj config                         print an example dj.toml
 ```
 

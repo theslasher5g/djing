@@ -336,6 +336,7 @@ pub struct ViewState {
     pub practice: pages::practice::PracticeView,
     pub wishlist: pages::wishlist::WishlistView,
     pub gig: pages::gig::GigView,
+    pub calc: pages::calc::CalcView,
 }
 
 impl Default for ViewState {
@@ -359,6 +360,7 @@ impl Default for ViewState {
             practice: Default::default(),
             wishlist: Default::default(),
             gig: Default::default(),
+            calc: Default::default(),
         }
     }
 }
@@ -858,6 +860,7 @@ impl KovarApp {
                                     Page::Gig => {
                                         pages::gig::show(ui, &shared, &mut view.gig, &mut actions)
                                     }
+                                    Page::Calc => pages::calc::show(ui, &shared, &mut view.calc),
                                     other => pages::placeholder::show(ui, other),
                                 }
                             });
@@ -2008,5 +2011,22 @@ mod tests {
         let (_ctx, app2) = app_in(dir.path());
         assert_eq!(app2.user.sessions.len(), 1);
         assert_eq!(app2.user.wishlist.len(), 1);
+    }
+
+    #[test]
+    fn calculators_render_with_good_and_bad_input() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        app.page = Page::Calc;
+        frame(&ctx, &mut app);
+        app.view.calc.bars = "".into();
+        app.view.calc.beats = "1/4".into();
+        app.view.calc.pitch = "abc".into();
+        frame(&ctx, &mut app);
+        app.view.calc.bars_bpm = "999".into();
+        app.view.calc.track_bpm = "136,5".into();
+        app.view.calc.pitch = "-8".into();
+        frame(&ctx, &mut app);
+        assert!(app.flash.is_none(), "{:?}", app.flash);
     }
 }

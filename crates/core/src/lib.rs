@@ -2,6 +2,7 @@
 //! Camelot logic and storage. Contains no user interface.
 
 pub mod bridge;
+pub mod calc;
 pub mod camelot;
 pub mod check;
 pub mod clock;
