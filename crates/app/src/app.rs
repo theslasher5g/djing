@@ -217,6 +217,13 @@ pub struct UserData {
     pub energies: HashMap<String, u8>,
     pub notes: Vec<TransitionNote>,
     pub sets: Vec<SetInfo>,
+    /// Today's local date (from the database).
+    pub today: Option<dj_core::date::Date>,
+    pub sessions: Vec<dj_core::practice::Session>,
+    pub wishlist: Vec<dj_core::wishlist::WishItem>,
+    /// Ticked items per checklist template.
+    pub gig_checks: HashMap<String, std::collections::HashSet<String>>,
+    pub gig_items: Vec<dj_core::gigs::CustomItem>,
 }
 
 impl UserData {
@@ -270,6 +277,25 @@ pub enum Action {
     },
     /// Append one track to the Set Planner.
     AddToSet(String),
+    AddSession(dj_core::practice::NewSession),
+    DeleteSession(i64),
+    AddWish(dj_core::wishlist::NewWish),
+    SetWishStatus(i64, dj_core::wishlist::Status),
+    DeleteWish(i64),
+    /// Tick or untick a checklist item.
+    CheckGig {
+        template: String,
+        item: String,
+        done: bool,
+    },
+    AddGigItem {
+        template: String,
+        group: String,
+        text: String,
+    },
+    DeleteGigItem(i64),
+    /// Untick every item of a checklist.
+    ResetGig(String),
     /// Pick a WAV file for the Loudness Check.
     ChooseWav,
     /// Measure a WAV file (runs in the background).
@@ -307,6 +333,9 @@ pub struct ViewState {
     pub report: pages::report::ReportView,
     pub tracklist: pages::tracklist::TracklistView,
     pub loudness: pages::loudness::LoudnessView,
+    pub practice: pages::practice::PracticeView,
+    pub wishlist: pages::wishlist::WishlistView,
+    pub gig: pages::gig::GigView,
 }
 
 impl Default for ViewState {
@@ -327,6 +356,9 @@ impl Default for ViewState {
             report: Default::default(),
             tracklist: Default::default(),
             loudness: Default::default(),
+            practice: Default::default(),
+            wishlist: Default::default(),
+            gig: Default::default(),
         }
     }
 }
@@ -441,10 +473,19 @@ impl KovarApp {
     /// Reloads energy levels, notes and saved sets from `dj.db`.
     fn refresh_user(&mut self) {
         let loaded = self.ws.db().and_then(|db| {
+            let mut gig_checks = HashMap::new();
+            for t in &dj_core::gigs::TEMPLATES {
+                gig_checks.insert(t.key.to_string(), db.gig_checks(t.key)?);
+            }
             Ok(UserData {
                 energies: db.energies()?,
                 notes: db.notes()?,
                 sets: db.sets()?,
+                today: Some(db.today()?),
+                sessions: db.sessions()?,
+                wishlist: db.wishlist()?,
+                gig_checks,
+                gig_items: db.gig_items()?,
             })
         });
         match loaded {
@@ -802,6 +843,21 @@ impl KovarApp {
                                         &mut view.loudness,
                                         &mut actions,
                                     ),
+                                    Page::Practice => pages::practice::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.practice,
+                                        &mut actions,
+                                    ),
+                                    Page::Wishlist => pages::wishlist::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.wishlist,
+                                        &mut actions,
+                                    ),
+                                    Page::Gig => {
+                                        pages::gig::show(ui, &shared, &mut view.gig, &mut actions)
+                                    }
                                     other => pages::placeholder::show(ui, other),
                                 }
                             });
@@ -949,6 +1005,82 @@ impl KovarApp {
                         self.view.planner.items.len()
                     )));
                 }
+            }
+            Action::AddSession(n) => {
+                let res = self.ws.db().and_then(|db| db.add_session(&n).map(|_| ()));
+                let notice = format!(
+                    "Saved a {} session on {}.",
+                    dj_core::practice::fmt_minutes(n.minutes),
+                    n.day.short()
+                );
+                self.after_db(res, &notice);
+                if matches!(self.flash, Some(Flash::Notice(_))) {
+                    self.view.practice.clear();
+                }
+            }
+            Action::DeleteSession(id) => {
+                let res = self
+                    .ws
+                    .db()
+                    .and_then(|db| db.delete_session(id).map(|_| ()));
+                self.view.practice.selected = None;
+                self.after_db(res, "Session deleted.");
+            }
+            Action::AddWish(w) => {
+                let title = w.title.clone();
+                let res = self.ws.db().and_then(|db| db.add_wish(&w).map(|_| ()));
+                self.after_db(res, &format!("Added \"{title}\" to the wishlist."));
+                if matches!(self.flash, Some(Flash::Notice(_))) {
+                    self.view.wishlist.clear();
+                }
+            }
+            Action::SetWishStatus(id, status) => {
+                let res = self.ws.db().and_then(|db| db.set_wish_status(id, status));
+                self.after_db(
+                    res,
+                    &format!("Marked as {}.", status.label().to_lowercase()),
+                );
+            }
+            Action::DeleteWish(id) => {
+                let res = self.ws.db().and_then(|db| db.delete_wish(id).map(|_| ()));
+                self.view.wishlist.selected = None;
+                self.after_db(res, "Removed from the wishlist.");
+            }
+            Action::CheckGig {
+                template,
+                item,
+                done,
+            } => {
+                let res = self
+                    .ws
+                    .db()
+                    .and_then(|db| db.set_gig_check(&template, &item, done));
+                if let Err(e) = res {
+                    self.flash = Some(Flash::Error(e.to_string()));
+                }
+                self.refresh_user();
+            }
+            Action::AddGigItem {
+                template,
+                group,
+                text,
+            } => {
+                let res = self
+                    .ws
+                    .db()
+                    .and_then(|db| db.add_gig_item(&template, &group, &text).map(|_| ()));
+                self.after_db(res, &format!("Added \"{}\" to {group}.", text.trim()));
+                if matches!(self.flash, Some(Flash::Notice(_))) {
+                    self.view.gig.close_form();
+                }
+            }
+            Action::DeleteGigItem(id) => {
+                let res = self.ws.db().and_then(|db| db.delete_gig_item(id));
+                self.after_db(res, "Item removed.");
+            }
+            Action::ResetGig(template) => {
+                let res = self.ws.db().and_then(|db| db.reset_gig(&template));
+                self.after_db(res, "All items unticked. Ready for the next gig.");
             }
             Action::ChooseWav => {
                 let picked = rfd::FileDialog::new()
@@ -1775,5 +1907,106 @@ mod tests {
         );
         assert!(app.view.tracklist.result.is_some());
         frame(&ctx, &mut app);
+    }
+
+    #[test]
+    fn phase_four_pages_render_and_persist() {
+        use dj_core::practice::NewSession;
+        use dj_core::wishlist::{NewWish, Status};
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        // Empty states work without a collection.
+        for page in [Page::Practice, Page::Wishlist, Page::Gig] {
+            app.page = page;
+            frame(&ctx, &mut app);
+        }
+        let today = app.user.today.unwrap();
+
+        // Practice Log.
+        app.page = Page::Practice;
+        app.view.practice.goal = "Long blends".into();
+        app.apply(Action::AddSession(
+            NewSession::from_fields(&today.to_string(), "45", "Long blends", "Felt good", 4)
+                .unwrap(),
+        ));
+        assert!(app.view.practice.goal.is_empty(), "form is cleared");
+        let yesterday = today.add_days(-1).to_string();
+        app.apply(Action::AddSession(
+            NewSession::from_fields(&yesterday, "30", "", "", 3).unwrap(),
+        ));
+        assert_eq!(app.user.sessions.len(), 2);
+        app.view.practice.selected = Some(app.user.sessions[0].id);
+        frame(&ctx, &mut app);
+        let stats = dj_core::practice::stats(&app.user.sessions, today);
+        assert_eq!(stats.streak_days, 2);
+        app.apply(Action::DeleteSession(app.user.sessions[1].id));
+        assert_eq!(app.user.sessions.len(), 1);
+        frame(&ctx, &mut app);
+
+        // Wishlist.
+        app.page = Page::Wishlist;
+        app.apply(Action::AddWish(
+            NewWish::from_fields("Acid Rain", "Someone", "142", "8A", "Bandcamp").unwrap(),
+        ));
+        app.apply(Action::AddWish(
+            NewWish::from_fields("Second", "", "", "", "").unwrap(),
+        ));
+        assert_eq!(app.user.wishlist.len(), 2);
+        let id = app.user.wishlist[0].id;
+        app.view.wishlist.selected = Some(id);
+        frame(&ctx, &mut app);
+        app.apply(Action::SetWishStatus(id, Status::Bought));
+        assert_eq!(dj_core::wishlist::counts(&app.user.wishlist), [1, 1, 0]);
+        for filter in [None, Some(Status::Bought), Some(Status::Dropped)] {
+            app.view.wishlist.filter = filter;
+            frame(&ctx, &mut app);
+        }
+        app.apply(Action::DeleteWish(id));
+        assert_eq!(app.user.wishlist.len(), 1);
+
+        // Gig Checklists.
+        app.page = Page::Gig;
+        frame(&ctx, &mut app);
+        app.apply(Action::CheckGig {
+            template: "club".into(),
+            item: "gear-headphones".into(),
+            done: true,
+        });
+        app.apply(Action::AddGigItem {
+            template: "club".into(),
+            group: "Gear".into(),
+            text: "Earplugs".into(),
+        });
+        assert_eq!(app.user.gig_items.len(), 1);
+        let custom = app.user.gig_items[0].key();
+        app.apply(Action::CheckGig {
+            template: "club".into(),
+            item: custom,
+            done: true,
+        });
+        assert_eq!(app.user.gig_checks["club"].len(), 2);
+        app.view.gig.adding = true;
+        frame(&ctx, &mut app);
+        for t in dj_core::gigs::TEMPLATES {
+            app.view.gig.template = t.key;
+            frame(&ctx, &mut app);
+        }
+        // A blank item is refused and keeps the form open.
+        app.apply(Action::AddGigItem {
+            template: "club".into(),
+            group: "Gear".into(),
+            text: "  ".into(),
+        });
+        assert!(matches!(app.flash, Some(Flash::Error(_))));
+        app.apply(Action::DeleteGigItem(app.user.gig_items[0].id));
+        assert_eq!(app.user.gig_checks["club"].len(), 1, "removing unticks");
+        app.apply(Action::ResetGig("club".into()));
+        assert!(app.user.gig_checks.get("club").is_none_or(|s| s.is_empty()));
+        frame(&ctx, &mut app);
+
+        // Everything survives a restart.
+        let (_ctx, app2) = app_in(dir.path());
+        assert_eq!(app2.user.sessions.len(), 1);
+        assert_eq!(app2.user.wishlist.len(), 1);
     }
 }

@@ -866,6 +866,179 @@ pub fn code_block(ui: &mut Ui, lines: &[String]) {
         });
 }
 
+/// Stat tile with a text value (36 px): "5 days", "4 h 20 min". `highlight` colors the value.
+pub fn value_tile(
+    ui: &mut Ui,
+    label: &str,
+    value: &str,
+    highlight: bool,
+    accent: Color32,
+) -> Response {
+    let color = if highlight { accent } else { theme::TEXT };
+    let inner = Frame::new()
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::symmetric(20, 18))
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(
+                RichText::new(label.to_uppercase())
+                    .font(theme::body(12.0))
+                    .extra_letter_spacing(2.4)
+                    .color(TEXT_3),
+            );
+            ui.label(RichText::new(value).font(theme::heading(36.0)).color(color));
+        });
+    let text = format!("{label}: {value}");
+    let resp = inner.response;
+    resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
+    resp
+}
+
+/// Self rating 1–5 as five 8 px segments (as in the Practice Log mock-up), with "3 / 5" above.
+/// Click a segment, or use the arrow keys when it has focus.
+pub fn rating_bar(ui: &mut Ui, label: &str, value: &mut u8, accent: Color32) -> Response {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 10.0;
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(label)
+                    .font(theme::body(14.0))
+                    .color(theme::TEXT),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    RichText::new(format!("{value} / 5"))
+                        .font(theme::mono(14.0))
+                        .color(theme::TEXT),
+                );
+            });
+        });
+        let width = ui.available_width();
+        let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::click());
+        let seg = (width - 4.0 * 8.0) / 5.0;
+        if let Some(pos) = resp.interact_pointer_pos()
+            && resp.clicked()
+        {
+            let i = ((pos.x - rect.left()) / (seg + 8.0))
+                .floor()
+                .clamp(0.0, 4.0) as u8;
+            *value = i + 1;
+            resp.mark_changed();
+        }
+        if resp.has_focus() {
+            let (left, right) = ui.input(|i| {
+                (
+                    i.key_pressed(egui::Key::ArrowLeft) || i.key_pressed(egui::Key::ArrowDown),
+                    i.key_pressed(egui::Key::ArrowRight) || i.key_pressed(egui::Key::ArrowUp),
+                )
+            });
+            if left && *value > 1 {
+                *value -= 1;
+                resp.mark_changed();
+            }
+            if right && *value < 5 {
+                *value += 1;
+                resp.mark_changed();
+            }
+            focus_ring(ui, rect, accent);
+        }
+        for i in 0..5u8 {
+            let x = rect.left() + f32::from(i) * (seg + 8.0);
+            let r = Rect::from_min_size(Pos2::new(x, rect.center().y - 4.0), Vec2::new(seg, 8.0));
+            let color = if i < *value { accent } else { BORDER };
+            ui.painter().rect_filled(r, CornerRadius::same(4), color);
+        }
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        let v = *value;
+        let text = format!("{label}: {v} of 5");
+        resp.widget_info(|| WidgetInfo::slider(true, f64::from(v), &text));
+        resp
+    })
+    .inner
+}
+
+/// Button with a dashed accent border ("Add an item").
+pub fn dashed_button(ui: &mut Ui, accent: Color32, text: &str) -> Response {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), theme::medium(14.0), accent);
+    let size = galley.size() + Vec2::new(32.0, 20.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let r = rect.shrink(0.5);
+    ui.painter().extend(Shape::dashed_line(
+        &[
+            r.left_top(),
+            r.right_top(),
+            r.right_bottom(),
+            r.left_bottom(),
+            r.left_top(),
+        ],
+        Stroke::new(1.0, accent),
+        5.0,
+        3.0,
+    ));
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, accent);
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if resp.has_focus() {
+        focus_ring(ui, rect, accent);
+    }
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, text));
+    resp
+}
+
+/// Checklist item: 20 px box, 15 px label that wraps to the available width.
+pub fn check_item(ui: &mut Ui, value: &mut bool, label: &str, accent: Color32) -> Response {
+    let width = ui.available_width();
+    let text_w = (width - 32.0).max(40.0);
+    let galley = ui
+        .painter()
+        .layout(label.to_string(), theme::body(15.0), TEXT_2, text_w);
+    let height = galley.size().y.max(22.0);
+    let (rect, mut resp) =
+        ui.allocate_exact_size(Vec2::new(32.0 + galley.size().x, height), Sense::click());
+    if resp.clicked() {
+        *value = !*value;
+        resp.mark_changed();
+    }
+    let boxr = Rect::from_min_size(
+        Pos2::new(rect.left(), rect.top() + (height.min(22.0) - 20.0) / 2.0),
+        Vec2::splat(20.0),
+    );
+    let p = ui.painter();
+    if *value {
+        p.rect_filled(boxr, CornerRadius::same(5), accent);
+        let a = boxr.left_center() + Vec2::new(4.5, 0.0);
+        let b = boxr.center_bottom() + Vec2::new(-1.5, -5.5);
+        let c = boxr.right_top() + Vec2::new(-4.5, 5.5);
+        p.line(vec![a, b, c], Stroke::new(2.0, ON_ACCENT));
+    } else {
+        p.rect_stroke(
+            boxr,
+            CornerRadius::same(5),
+            Stroke::new(1.0, BORDER_STRONG),
+            StrokeKind::Inside,
+        );
+    }
+    p.galley(Pos2::new(rect.left() + 32.0, rect.top()), galley, TEXT_2);
+    if resp.has_focus() {
+        focus_ring(ui, boxr, accent);
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let checked = *value;
+    resp.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, checked, label));
+    resp
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

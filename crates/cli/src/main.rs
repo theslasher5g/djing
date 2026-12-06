@@ -211,6 +211,43 @@ enum Command {
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
     },
+    /// Practice Log: streak, week total and recent sessions, or save a session.
+    Practice {
+        /// Save a session of this many minutes.
+        #[arg(long, value_name = "MINUTES")]
+        add: Option<String>,
+        /// Day of the session (YYYY-MM-DD, default today).
+        #[arg(long, value_name = "DATE", requires = "add")]
+        date: Option<String>,
+        /// What you practised.
+        #[arg(long, default_value = "", requires = "add")]
+        goal: String,
+        /// Notes for the session.
+        #[arg(long, default_value = "", requires = "add")]
+        notes: String,
+        /// Self rating 1–5.
+        #[arg(long, default_value_t = 3, requires = "add")]
+        rating: u8,
+    },
+    /// Wishlist: tracks you want to buy, or add one.
+    Wishlist {
+        /// Add a track with this title.
+        #[arg(long, value_name = "TITLE")]
+        add: Option<String>,
+        #[arg(long, default_value = "", requires = "add")]
+        artist: String,
+        #[arg(long, default_value = "", requires = "add")]
+        bpm: String,
+        /// Key, Camelot (8A) or classic (Am).
+        #[arg(long, default_value = "", requires = "add")]
+        key: String,
+        /// Where you found it (shop, mix, set).
+        #[arg(long, default_value = "", requires = "add")]
+        source: String,
+        /// Show only one status: open, bought, dropped or all.
+        #[arg(long, default_value = "open")]
+        status: String,
+    },
     /// Print an example config (dj.toml) with every default value.
     Config,
 }
@@ -244,7 +281,11 @@ fn run(cli: Cli) -> Result<()> {
 
     if !matches!(
         cli.command,
-        Command::Config | Command::Backup { .. } | Command::Loudness { .. }
+        Command::Config
+            | Command::Backup { .. }
+            | Command::Loudness { .. }
+            | Command::Practice { .. }
+            | Command::Wishlist { .. }
     ) {
         warn_if_backup_due(&ws);
     }
@@ -342,12 +383,131 @@ fn run(cli: Cli) -> Result<()> {
             out,
         } => cmd_tracklist(&ws, &playlist, bars, format, out),
         Command::Loudness { file, out } => cmd_loudness(&ws, &file, out),
+        Command::Practice {
+            add,
+            date,
+            goal,
+            notes,
+            rating,
+        } => cmd_practice(&ws, add, date, &goal, &notes, rating),
+        Command::Wishlist {
+            add,
+            artist,
+            bpm,
+            key,
+            source,
+            status,
+        } => cmd_wishlist(&ws, add, [&artist, &bpm, &key, &source], &status),
         Command::Config => {
             println!("# dj.toml: every value is optional.");
             print!("{}", Config::example_toml());
             Ok(())
         }
     }
+}
+
+fn cmd_practice(
+    ws: &Workspace,
+    add: Option<String>,
+    date: Option<String>,
+    goal: &str,
+    notes: &str,
+    rating: u8,
+) -> Result<()> {
+    use dj_core::practice::{NewSession, fmt_days, fmt_minutes, stats};
+    let db = ws.db()?;
+    let today = db.today()?;
+    if let Some(minutes) = add {
+        let day = date.unwrap_or_else(|| today.to_string());
+        let n = NewSession::from_fields(&day, &minutes, goal, notes, rating)?;
+        db.add_session(&n)?;
+        println!(
+            "Saved a {} session on {}.",
+            fmt_minutes(n.minutes),
+            n.day.short()
+        );
+    }
+    let sessions = db.sessions()?;
+    let st = stats(&sessions, today);
+    println!(
+        "Streak: {}. This week: {}. Sessions this month: {}.",
+        fmt_days(st.streak_days),
+        fmt_minutes(st.week_minutes),
+        st.month_sessions
+    );
+    let top = st.last7.iter().map(|d| d.1).max().unwrap_or(0).max(30);
+    for (day, minutes) in &st.last7 {
+        println!(
+            "  {} {}  {:>4} min {}",
+            day.weekday_short(),
+            day.short(),
+            minutes,
+            output::bar(f64::from(*minutes) / f64::from(top), 20)
+        );
+    }
+    if sessions.is_empty() {
+        println!("No sessions yet. Save one with `dj practice --add 45 --goal \"Long blends\"`.");
+    }
+    for s in sessions.iter().take(8) {
+        let goal = if s.goal.is_empty() {
+            "No goal"
+        } else {
+            &s.goal
+        };
+        println!(
+            "{}  {:>9}  {}/5  {goal}",
+            s.day,
+            fmt_minutes(s.minutes),
+            s.rating
+        );
+    }
+    Ok(())
+}
+
+fn cmd_wishlist(
+    ws: &Workspace,
+    add: Option<String>,
+    [artist, bpm, key, source]: [&str; 4],
+    status: &str,
+) -> Result<()> {
+    use dj_core::wishlist::{NewWish, Status, counts};
+    let filter = match status {
+        "all" => None,
+        code => Some(Status::from_code(code).with_context(|| {
+            format!("Unknown status \"{code}\". Possible: open, bought, dropped, all")
+        })?),
+    };
+    let db = ws.db()?;
+    if let Some(title) = add {
+        let w = NewWish::from_fields(&title, artist, bpm, key, source)?;
+        db.add_wish(&w)?;
+        println!("Added \"{}\" to the wishlist.", w.title);
+    }
+    let items = db.wishlist()?;
+    let c = counts(&items);
+    println!("Open {} · Bought {} · Dropped {}", c[0], c[1], c[2]);
+    for w in items
+        .iter()
+        .filter(|w| filter.is_none_or(|f| w.status == f))
+    {
+        let bpm = w
+            .bpm
+            .map(|b| format!("{b:.0}"))
+            .unwrap_or_else(|| "–".into());
+        let key = w.key.map(|k| k.to_string()).unwrap_or_else(|| "–".into());
+        let artist = if w.artist.is_empty() {
+            String::new()
+        } else {
+            format!("{} - ", w.artist)
+        };
+        println!(
+            "{:<8} {artist}{}  {bpm} BPM  {key}  {}",
+            w.status.label(),
+            w.title,
+            w.source
+        );
+    }
+    Ok(())
 }
 
 fn warn_if_backup_due(ws: &Workspace) {

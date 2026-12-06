@@ -2,15 +2,18 @@
 
 pub mod bridge;
 pub mod finder;
+pub mod gig;
 pub mod home;
 pub mod library;
 pub mod loudness;
 pub mod placeholder;
 pub mod planner;
+pub mod practice;
 pub mod prep;
 pub mod report;
 pub mod sorter;
 pub mod tracklist;
+pub mod wishlist;
 
 use std::sync::Arc;
 

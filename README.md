@@ -34,6 +34,9 @@ dj sets [<name>] [--from-playlist <playlist>] [--out set.txt]   list, create or 
 dj report <playlist> [--out report.txt]          summary, BPM curve, key order, most played
 dj tracklist <playlist> [--bars 32] [--format "00:00 Artist - Title"] [--out tracklist.txt]
 dj loudness <file.wav> [--out result.txt]        LUFS, loudness range, true peak, clipping, jumps
+dj practice [--add 45 --goal "Long blends" --notes "…" --rating 4 --date 2026-12-05]
+                                  streak, week total, last 7 days; save a practice session
+dj wishlist [--add "Title" --artist … --bpm 142 --key 8A --source Bandcamp] [--status open|bought|dropped|all]
 dj config                         print an example dj.toml
 ```
 

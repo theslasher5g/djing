@@ -182,3 +182,33 @@ and is tested only against the synthetic fixture. Please put a real export in `s
   quieter tenth of the recording needs it, at most 24 LU). Events get a warning ring on the curve and a legend.
 - **No WAV in `samples/` yet:** the Loudness Check is tested with generated sine and float WAV files in unit
   tests and a synthetic 30-minute mix for the screenshots. Check it with a real rekordbox recording.
+
+## Phase 4: Practice and gig prep
+
+- **Backup reminder** was already built in Phase 1 (confirmation date in `dj.db`, warning on Home and in the
+  CLI after 14 days, fixed as in the brief), so Phase 4 adds nothing to it.
+- **"Today" comes from SQLite** (`date('now','localtime')`), so the app, the CLI and the tests agree on the
+  local date without a date crate. Dates are stored as `YYYY-MM-DD` text; a small `Date` type does the
+  calendar arithmetic (days since 1970, weekday, week start).
+- **Practice streak:** consecutive days with at least one session, counted back from today. If today has no
+  session yet, the streak counts from yesterday, so it does not drop to zero in the morning before you
+  practise. Several sessions on one day count as one streak day.
+- **Week total** runs from Monday (European week) to today; **sessions this month** is the calendar month.
+  The 7-day chart shows today and the six days before, summed per day; the bar scale is the busiest day, at
+  least 30 minutes, so one short session does not look like a full bar.
+- **Session input:** duration 1–1440 minutes, any valid date (so you can log a session late; the date field
+  starts at today), rating 1–5 (default 3). Goal and notes are optional. Sessions can be deleted
+  from the expanded row; there is no editing, delete and re-enter instead (rarely needed, keeps the UI small).
+- **Wishlist:** only the title is required. BPM 40–250 and the key (Camelot `8A` or classic `Am`, stored as
+  Camelot) are checked when given. New entries are "Open"; the status is changed in the expanded row. The
+  filter starts at "Open"; clicking the active chip again shows every entry. An entry whose title and artist
+  match a track in the collection (same normalization as the duplicate check) gets the note "already in your
+  collection", so you notice when you bought it elsewhere.
+- **Gig checklist templates** are fixed in code (Club gig with the 16 items of the mock-up, Open decks,
+  Private party), each with groups. Ticks are stored per template and item key, so changing the wording of a
+  built-in item later keeps the ticks. Your own items are added to a group of one template, can be removed
+  again (which also removes the tick), and appear after the built-in items of their group. "Untick all for
+  the next gig" clears the ticks of the current template only and keeps your own items.
+- **CLI:** `dj practice` and `dj wishlist` show the same data and can add entries; ticking checklist items is
+  left to the app, because it is a click-through task.
+
