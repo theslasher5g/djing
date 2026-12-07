@@ -13,6 +13,8 @@ It runs fully offline: no network access, no web server, and it only reads rekor
 6. Open **Library Check** and **Track Prep** in the sidebar.
 7. Command line instead: `target\release\dj.exe import C:\path\to\rekordbox.xml`, then `dj check` and `dj prep`.
 8. Your data stays in `dj.db` in this folder. Settings for checks go in `dj.toml` (`dj config` prints an example).
+9. For the Clip Builder (Reels) install ffmpeg once: `winget install Gyan.FFmpeg`, or put `ffmpeg.exe` next to
+   `kovar.exe`, or set `[reels] ffmpeg = "C:\\path\\to\\ffmpeg.exe"` in `dj.toml`. Everything else works without it.
 
 ## Command line
 
@@ -38,13 +40,28 @@ dj practice [--add 45 --goal "Long blends" --notes "…" --rating 4 --date 2026-
                                   streak, week total, last 7 days; save a practice session
 dj wishlist [--add "Title" --artist … --bpm 142 --key 8A --source Bandcamp] [--status open|bought|dropped|all]
 dj calc bars 134 32 | dj calc loop 140 1/4 | dj calc bpm 136 +4 [--to 140]   calculators (4/4)
+dj clip <video> <file.wav> --start 30:32 [--offset 0.42] [--title "Bass swap"] [--subs subs.txt] [--out reel.mp4]
+                                  9:16 reel (1080 × 1920) from phone video plus recording, needs ffmpeg
+dj drops <file.wav>               Beat Markers: drops and ends of breaks as cut points
+dj reels [--add "Mixing clips" --views 1240 --followers 12 --date 2026-12-04 --title "…"]
+                                  Reel Stats: average views per category
 dj config                         print an example dj.toml
 ```
 
 Start options of the app: `kovar --page finder --track "Kaltfront"`, `--page planner --set "Club Night"`,
 `--page sorter --playlist "Techno Warmup"`, `--page bridge --from 4 --to 24`,
-`--page report --playlist "Club Night"`, `--wav C:\path\to\recording.wav` (opens the Loudness Check)
-(page keys as in `design-reference/DESIGN.md`). WAV files dropped onto the window go to the Loudness Check.
+`--page report --playlist "Club Night"`, `--wav C:\path\to\recording.wav` (opens the Loudness Check),
+`--drops C:\path\to\recording.wav` (Beat Markers on the Reels page)
+(page keys as in `design-reference/DESIGN.md`). WAV files dropped onto the window go to the Loudness Check;
+on the Reels page, dropped files fill the Clip Builder (video, WAV recording or subtitle text file).
+
+Subtitle files for clips are plain text, one subtitle per line, times from the start of the phone video:
+
+```text
+# lines starting with # are skipped
+0:01 Bass swap
+0:04-0:07 On the drop
+```
 
 ## Development
 

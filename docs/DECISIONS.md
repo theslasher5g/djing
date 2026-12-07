@@ -17,7 +17,7 @@ Decisions made while building, with the reason. Newest phase at the bottom of ea
   extra tooling), Slint/iced (smaller ecosystems for tables and custom drawing).
 - **Renderer.** wgpu first (DirectX 12/Vulkan/Metal); if no suitable GPU driver exists, the app restarts with
   OpenGL (glow). This keeps it working in VMs and on old drivers.
-- **Charts** (later phases) will be drawn with egui's painter as vector shapes following `DESIGN.md`
+- **Charts** are drawn with egui's painter as vector shapes following `DESIGN.md`
   (instead of server-side SVG).
 
 ## Data and storage
@@ -229,4 +229,47 @@ and is tested only against the synthetic fixture. Please put a real export in `s
   own tempo, as in the mock-up (136 at +4 % shows 68 and 272). The CLI also prints the pitch needed to reach a
   target tempo (`dj calc bpm 136 --to 140` gives +2.94 %).
 - The fields start with the mock-up values and are not saved; the calculators need no collection.
+
+## Phase 6: Reels
+
+- **ffmpeg is an external program,** found in this order: `[reels] ffmpeg` in `dj.toml`, `ffmpeg.exe` next to
+  the toolbox, `ffmpeg` in `PATH`. It is started with an argument list (no shell, no console window on
+  Windows) and only ever reads the two inputs and writes a new file. Only the Clip Builder needs it; Beat
+  Markers and Reel Stats are pure Rust. If it is missing, the error says how to install it.
+- **Clip Builder timing:** the phone video gives the picture and the clip length. "Clip start" is where the
+  phone video starts in the recording (seconds or `30:32`); the sound starts at clip start + audio offset
+  (offset can be negative, e.g. `-0.2`; the sum must be inside the recording). The clip ends with the video or
+  the recording, whichever ends first. The video's own sound is not used.
+- **9:16 output:** the video is scaled to fill 1080 × 1920 and cropped in the middle (no black bars), H.264
+  (CRF 20, `yuv420p`, `+faststart` for phones) and AAC 256 kbit/s, 48 kHz. Phone rotation metadata is applied by
+  ffmpeg.
+- **Title and subtitles** are rendered from one generated ASS subtitle file with ffmpeg's `subtitles` filter
+  (libass, included in the common Windows builds): the title in large bold white text with an outline near the
+  top for 2 s with a short fade, subtitles near the bottom. The file is written to a temporary folder that is
+  deleted afterwards, and ffmpeg runs in that folder so no path needs escaping in the filter. `{`, `}` and `\`
+  in texts become `(`, `)` and `/`, because ASS would read them as style codes. Font: Arial (always on Windows;
+  libass picks a similar font elsewhere).
+- **Subtitle file format:** one subtitle per line, `0:05 Text` or `0:05-0:08 Text`, times from the start of the
+  clip; without an end a subtitle lasts until the next one, at most 4 s. Empty lines and `#` comments are
+  skipped; errors name the line.
+- **Never overwrite:** the output is `<video name>-reel.mp4` next to the video, `-reel-2.mp4` and so on if that
+  exists; ffmpeg also runs with `-n`. A chosen output that exists, is an input or is not `.mp4` is refused.
+- **Beat Markers** (`dj drops`, Reels page): the recording is mixed to mono and low-passed at 150 Hz (two
+  one-pole filters) so only kick and bass count; every 0.5 s gets the band energy in dB. A cut point is where the
+  average of the next 4 s is at least 6 dB above the average of the 8 s before (`[reels] marker_db`); 12 dB or
+  more is "strong" and labelled "Energy jump, drop", smaller rises are "medium", "Break ends" (as in the
+  mock-up). Points are at least 30 s apart (the stronger wins), the first 30 s are skipped (fade-in), and the
+  8 s before must not contain silence. Each point suggests a 30 s reel from 8 s before to 22 s after; clicking a
+  row on the page puts that start and the WAV into the Clip Builder. A loudness-only detector was not used
+  because a DJ mix keeps its loudness through breaks; the bass is what drops. Tested with generated mixes; please
+  check with a real recording.
+- **Reel Stats:** entries with date, category (free text, suggestions: Mixing clips, Tips, Behind the scenes,
+  Gig moments, plus your own), views, new followers and an optional title. Categories are grouped without
+  regard to case. The chart shows average views per category, highest first, bar length relative to the top
+  category, with count and average new followers in the tooltip; below are the recent reels with "Remove".
+  Views accept `1,240`, `1.240` or `1'240`. The "SAMPLE DATA" tag of the mock-up is not shown, because the page
+  only shows your own data.
+- **Section chips** (Clip Builder, Beat Markers, Reel Stats) scroll to their card instead of hiding the others,
+  so the page matches the mock-up, which shows all three at once.
+- **The "coming in a later phase" placeholder** was removed: every page of the design now exists.
 

@@ -285,7 +285,7 @@ fn capitalize(s: &str) -> String {
     }
 }
 
-fn wav_error(path: &Path, e: hound::Error) -> Error {
+pub(crate) fn wav_error(path: &Path, e: hound::Error) -> Error {
     let detail = match e {
         // hound reports a file that ends too early as `Other` ("Failed to read enough bytes").
         hound::Error::IoError(io)

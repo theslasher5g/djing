@@ -142,18 +142,6 @@ impl Page {
             }
         }
     }
-
-    /// Phase of the plan in which the screen is built.
-    pub fn phase(self) -> u8 {
-        match self {
-            Page::Home | Page::Library | Page::Prep => 1,
-            Page::Finder | Page::Planner | Page::Sorter | Page::Bridge => 2,
-            Page::Report | Page::Tracklist | Page::Loudness => 3,
-            Page::Wishlist | Page::Practice | Page::Gig => 4,
-            Page::Calc => 5,
-            Page::Reels => 6,
-        }
-    }
 }
 
 /// Sidebar entries in the order of `pages/Sidebar.dc.html`.
@@ -199,6 +187,8 @@ pub struct StartOptions {
     pub to: Option<String>,
     /// WAV file to measure on the Loudness Check page.
     pub wav: Option<PathBuf>,
+    /// WAV file to look for cut points in (Reels page).
+    pub drops: Option<PathBuf>,
 }
 
 /// Everything computed from the current export.
@@ -224,6 +214,7 @@ pub struct UserData {
     /// Ticked items per checklist template.
     pub gig_checks: HashMap<String, std::collections::HashSet<String>>,
     pub gig_items: Vec<dj_core::gigs::CustomItem>,
+    pub reels: Vec<dj_core::reels::Reel>,
 }
 
 impl UserData {
@@ -298,6 +289,14 @@ pub enum Action {
     ResetGig(String),
     /// Pick a WAV file for the Loudness Check.
     ChooseWav,
+    /// Opens a file picker for a field of the Reels page.
+    ChooseReelFile(pages::reels::FileSlot),
+    /// A chosen or dropped file for the Reels page.
+    ReelFile(pages::reels::FileSlot, PathBuf),
+    BuildClip(dj_core::clip::ClipRequest),
+    FindMarkers(PathBuf),
+    AddReel(dj_core::reels::NewReel),
+    DeleteReel(i64),
     /// Measure a WAV file (runs in the background).
     AnalyzeWav(PathBuf),
     /// Save text through a file dialog.
@@ -337,6 +336,7 @@ pub struct ViewState {
     pub wishlist: pages::wishlist::WishlistView,
     pub gig: pages::gig::GigView,
     pub calc: pages::calc::CalcView,
+    pub reels: pages::reels::ReelsView,
 }
 
 impl Default for ViewState {
@@ -361,6 +361,7 @@ impl Default for ViewState {
             wishlist: Default::default(),
             gig: Default::default(),
             calc: Default::default(),
+            reels: Default::default(),
         }
     }
 }
@@ -488,6 +489,7 @@ impl KovarApp {
                 wishlist: db.wishlist()?,
                 gig_checks,
                 gig_items: db.gig_items()?,
+                reels: db.reels()?,
             })
         });
         match loaded {
@@ -645,6 +647,10 @@ impl KovarApp {
                 }
             }
         }
+        if let Some(wav) = &start.drops {
+            self.apply(Action::FindMarkers(wav.clone()));
+            self.page = start.page.unwrap_or(Page::Reels);
+        }
         if let Some(wav) = &start.wav {
             self.page = start.page.unwrap_or(Page::Loudness);
             self.start_wav_job(wav.clone());
@@ -720,7 +726,9 @@ impl KovarApp {
             let is_wav = path
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("wav") || e.eq_ignore_ascii_case("wave"));
-            actions.push(if is_wav {
+            actions.push(if self.page == Page::Reels {
+                Action::ReelFile(pages::reels::ReelsView::slot_for(&path), path)
+            } else if is_wav {
                 Action::AnalyzeWav(path)
             } else {
                 Action::Import(path)
@@ -861,7 +869,12 @@ impl KovarApp {
                                         pages::gig::show(ui, &shared, &mut view.gig, &mut actions)
                                     }
                                     Page::Calc => pages::calc::show(ui, &shared, &mut view.calc),
-                                    other => pages::placeholder::show(ui, other),
+                                    Page::Reels => pages::reels::show(
+                                        ui,
+                                        &shared,
+                                        &mut view.reels,
+                                        &mut actions,
+                                    ),
                                 }
                             });
                     });
@@ -1084,6 +1097,61 @@ impl KovarApp {
             Action::ResetGig(template) => {
                 let res = self.ws.db().and_then(|db| db.reset_gig(&template));
                 self.after_db(res, "All items unticked. Ready for the next gig.");
+            }
+            Action::ChooseReelFile(slot) => {
+                use pages::reels::FileSlot;
+                let dialog = rfd::FileDialog::new();
+                let dialog = match slot {
+                    FileSlot::Video => dialog
+                        .set_title("Choose the phone video")
+                        .add_filter("Video", &["mp4", "mov", "m4v", "mkv", "webm", "avi"]),
+                    FileSlot::Recording | FileSlot::Markers => dialog
+                        .set_title("Choose a WAV recording")
+                        .add_filter("WAV audio", &["wav", "wave"]),
+                    FileSlot::Subtitles => dialog
+                        .set_title("Choose a subtitle text file")
+                        .add_filter("Text", &["txt"]),
+                };
+                if let Some(p) = dialog.add_filter("All files", &["*"]).pick_file() {
+                    self.apply(Action::ReelFile(slot, p));
+                }
+            }
+            Action::ReelFile(slot, path) => {
+                self.page = Page::Reels;
+                if slot == pages::reels::FileSlot::Markers {
+                    self.apply(Action::FindMarkers(path));
+                } else {
+                    self.view.reels.set_file(slot, &path);
+                }
+            }
+            Action::BuildClip(req) => match self.ws.config() {
+                Ok(c) => self.view.reels.start_clip(&self.ctx, req, c.reels),
+                Err(e) => self.view.reels.clip_error = Some(e.to_string()),
+            },
+            Action::FindMarkers(path) => {
+                self.page = Page::Reels;
+                match self.ws.config() {
+                    Ok(c) => self.view.reels.start_markers(&self.ctx, path, c.reels),
+                    Err(e) => self.view.reels.markers_error = Some(e.to_string()),
+                }
+            }
+            Action::AddReel(r) => {
+                let res = self.ws.db().and_then(|db| db.add_reel(&r).map(|_| ()));
+                self.after_db(
+                    res,
+                    &format!(
+                        "Added a {} reel with {} views.",
+                        r.category,
+                        dj_core::reels::fmt_count(r.views as f64)
+                    ),
+                );
+                if matches!(self.flash, Some(Flash::Notice(_))) {
+                    self.view.reels.clear_reel_form();
+                }
+            }
+            Action::DeleteReel(id) => {
+                let res = self.ws.db().and_then(|db| db.delete_reel(id).map(|_| ()));
+                self.after_db(res, "Reel removed from the stats.");
             }
             Action::ChooseWav => {
                 let picked = rfd::FileDialog::new()
@@ -2028,5 +2096,102 @@ mod tests {
         app.view.calc.pitch = "-8".into();
         frame(&ctx, &mut app);
         assert!(app.flash.is_none(), "{:?}", app.flash);
+    }
+
+    #[test]
+    fn reels_page_builds_clips_finds_markers_and_keeps_stats() {
+        use dj_core::reels::NewReel;
+        use pages::reels::FileSlot;
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, mut app) = app_in(dir.path());
+        app.page = Page::Reels;
+        frame(&ctx, &mut app);
+
+        // Beat Markers on a WAV (silence: no cut points, but a result).
+        let wav = dir.path().join("set.wav");
+        write_wav(&wav, 40);
+        app.apply(Action::ReelFile(FileSlot::Markers, wav.clone()));
+        frame(&ctx, &mut app); // progress
+        app.view.reels.wait();
+        let m = app.view.reels.markers.as_ref().unwrap();
+        assert!((m.duration_s - 40.0).abs() < 0.1);
+        frame(&ctx, &mut app);
+        let bad = dir.path().join("bad.wav");
+        std::fs::write(&bad, b"RIFF").unwrap();
+        app.apply(Action::FindMarkers(bad));
+        app.view.reels.wait();
+        assert!(app.view.reels.markers_error.is_some());
+        assert!(app.view.reels.markers.is_some(), "keeps the last result");
+        frame(&ctx, &mut app);
+
+        // Dropped files go into the fields.
+        let video = dir.path().join("PXL_clip.mp4");
+        assert_eq!(pages::reels::ReelsView::slot_for(&video), FileSlot::Video);
+        app.apply(Action::ReelFile(FileSlot::Video, video.clone()));
+        app.apply(Action::ReelFile(
+            pages::reels::ReelsView::slot_for(&wav),
+            wav.clone(),
+        ));
+        assert_eq!(app.view.reels.recording, wav.display().to_string());
+        app.view.reels.start = "5".into();
+        frame(&ctx, &mut app);
+
+        // Building fails clearly for a video that does not exist.
+        let req = dj_core::clip::ClipRequest::from_fields(
+            &app.view.reels.video,
+            &app.view.reels.recording,
+            "0",
+            "5",
+            "Title",
+            "",
+        )
+        .unwrap();
+        app.apply(Action::BuildClip(req.clone()));
+        frame(&ctx, &mut app);
+        app.view.reels.wait();
+        assert!(
+            app.view
+                .reels
+                .clip_error
+                .as_deref()
+                .unwrap()
+                .contains("does not exist")
+        );
+        frame(&ctx, &mut app);
+
+        // With ffmpeg installed, a real clip is built.
+        if let Ok(ffmpeg) = dj_core::clip::find_ffmpeg(&Default::default()) {
+            let ok = std::process::Command::new(ffmpeg)
+                .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+                .arg("testsrc=size=320x240:rate=25:duration=2")
+                .args(["-pix_fmt", "yuv420p"])
+                .arg(&video)
+                .status()
+                .unwrap();
+            assert!(ok.success());
+            app.apply(Action::BuildClip(req));
+            app.view.reels.wait();
+            let out = app.view.reels.clip_done.clone().unwrap();
+            assert!(out.ends_with("PXL_clip-reel.mp4") && out.is_file());
+            frame(&ctx, &mut app);
+        }
+
+        // Reel Stats.
+        app.view.reels.adding = true;
+        frame(&ctx, &mut app);
+        app.apply(Action::AddReel(
+            NewReel::from_fields("2026-12-04", "Mixing clips", "1,240", "12", "Drop").unwrap(),
+        ));
+        assert!(!app.view.reels.adding, "form closes");
+        app.apply(Action::AddReel(
+            NewReel::from_fields("2026-12-05", "Tips", "770", "", "").unwrap(),
+        ));
+        assert_eq!(app.user.reels.len(), 2);
+        frame(&ctx, &mut app);
+        app.apply(Action::DeleteReel(app.user.reels[0].id));
+        assert_eq!(app.user.reels.len(), 1);
+        frame(&ctx, &mut app);
+        let (_ctx, app2) = app_in(dir.path());
+        assert_eq!(app2.user.reels.len(), 1);
     }
 }

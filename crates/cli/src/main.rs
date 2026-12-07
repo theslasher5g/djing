@@ -248,6 +248,49 @@ enum Command {
         #[arg(long, default_value = "open")]
         status: String,
     },
+    /// Clip Builder: phone video plus WAV recording into a 9:16 reel (1080 × 1920), needs ffmpeg.
+    Clip {
+        /// Phone video.
+        video: PathBuf,
+        /// Recording (WAV from rekordbox).
+        wav: PathBuf,
+        /// Where the phone video starts in the recording: seconds or a time like 30:32.
+        #[arg(long, allow_hyphen_values = true)]
+        start: String,
+        /// Audio offset in seconds, added to the start (for fine sync).
+        #[arg(long, default_value = "0", allow_hyphen_values = true)]
+        offset: String,
+        /// Title text for the first 2 seconds.
+        #[arg(long, default_value = "")]
+        title: String,
+        /// Subtitles: a text file with one "0:05 Text" or "0:05-0:08 Text" per line.
+        #[arg(long, value_name = "FILE")]
+        subs: Option<PathBuf>,
+        /// Output file (default: <video>-reel.mp4 next to the video; never overwritten).
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
+    /// Beat Markers: energy jumps in a WAV recording as cut points for reels.
+    Drops {
+        /// WAV file.
+        file: PathBuf,
+    },
+    /// Reel Stats: average views per category, or add a reel.
+    Reels {
+        /// Add a reel of this category.
+        #[arg(long, value_name = "CATEGORY")]
+        add: Option<String>,
+        #[arg(long, default_value = "", requires = "add")]
+        views: String,
+        /// New followers from the reel.
+        #[arg(long, default_value = "", requires = "add")]
+        followers: String,
+        /// Day it was posted (YYYY-MM-DD, default today).
+        #[arg(long, value_name = "DATE", requires = "add")]
+        date: Option<String>,
+        #[arg(long, default_value = "", requires = "add")]
+        title: String,
+    },
     /// Calculators: bars to time, loop length, BPM with pitch (4/4 time).
     Calc {
         #[command(subcommand)]
@@ -310,6 +353,9 @@ fn run(cli: Cli) -> Result<()> {
             | Command::Practice { .. }
             | Command::Wishlist { .. }
             | Command::Calc { .. }
+            | Command::Clip { .. }
+            | Command::Drops { .. }
+            | Command::Reels { .. }
     ) {
         warn_if_backup_due(&ws);
     }
@@ -423,6 +469,28 @@ fn run(cli: Cli) -> Result<()> {
             status,
         } => cmd_wishlist(&ws, add, [&artist, &bpm, &key, &source], &status),
         Command::Calc { what } => cmd_calc(what),
+        Command::Clip {
+            video,
+            wav,
+            start,
+            offset,
+            title,
+            subs,
+            out,
+        } => cmd_clip(&ws, video, wav, &start, &offset, title, subs, out),
+        Command::Drops { file } => {
+            let cfg = ws.config()?.reels;
+            let r = dj_core::markers::analyze(&file, &cfg, &mut |_| {})?;
+            print!("{}", r.text());
+            Ok(())
+        }
+        Command::Reels {
+            add,
+            views,
+            followers,
+            date,
+            title,
+        } => cmd_reels(&ws, add, &views, &followers, date, &title),
         Command::Config => {
             println!("# dj.toml: every value is optional.");
             print!("{}", Config::example_toml());
@@ -530,6 +598,90 @@ fn cmd_wishlist(
             w.status.label(),
             w.title,
             w.source
+        );
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cmd_clip(
+    ws: &Workspace,
+    video: PathBuf,
+    wav: PathBuf,
+    start: &str,
+    offset: &str,
+    title: String,
+    subs: Option<PathBuf>,
+    out: Option<PathBuf>,
+) -> Result<()> {
+    use dj_core::clip::{ClipRequest, build, parse_seconds};
+    use std::io::Write;
+    let cfg = ws.config()?.reels;
+    let req = ClipRequest {
+        video,
+        audio: wav,
+        offset_s: parse_seconds(offset, "Audio offset")?,
+        start_s: parse_seconds(start, "Clip start")?,
+        title,
+        subtitles: subs,
+        out,
+    };
+    let mut shown = -1;
+    let out = build(&req, &cfg, &mut |f| {
+        let pct = (f * 100.0) as i32;
+        if pct / 10 != shown / 10 {
+            shown = pct;
+            eprint!("\rBuilding clip: {pct:>3} %");
+            let _ = std::io::stderr().flush();
+        }
+    })?;
+    eprintln!();
+    println!("Saved the clip to {} (1080 × 1920, 9:16).", out.display());
+    Ok(())
+}
+
+fn cmd_reels(
+    ws: &Workspace,
+    add: Option<String>,
+    views: &str,
+    followers: &str,
+    date: Option<String>,
+    title: &str,
+) -> Result<()> {
+    use dj_core::reels::{NewReel, category_stats, fmt_count};
+    let db = ws.db()?;
+    if let Some(category) = add {
+        let day = match date {
+            Some(d) => d,
+            None => db.today()?.to_string(),
+        };
+        let r = NewReel::from_fields(&day, &category, views, followers, title)?;
+        db.add_reel(&r)?;
+        println!(
+            "Added a {} reel with {} views.",
+            r.category,
+            fmt_count(r.views as f64)
+        );
+    }
+    let reels = db.reels()?;
+    let stats = category_stats(&reels);
+    if stats.is_empty() {
+        println!(
+            "No reels yet. Add one with `dj reels --add \"Mixing clips\" --views 1240 --followers 12`."
+        );
+        return Ok(());
+    }
+    println!("Average views by category ({} reels):", reels.len());
+    let top = stats.first().map_or(1.0, |s| s.avg_views.max(1.0));
+    for s in &stats {
+        println!(
+            "  {:<20} {} {:>7}  ({} reel{}, +{:.1} followers)",
+            s.category,
+            output::bar(s.avg_views / top, 20),
+            fmt_count(s.avg_views),
+            s.reels,
+            if s.reels == 1 { "" } else { "s" },
+            s.avg_followers
         );
     }
     Ok(())

@@ -16,6 +16,29 @@ pub struct Config {
     pub planner: PlannerConfig,
     pub tracklist: TracklistConfig,
     pub loudness: LoudnessConfig,
+    pub reels: ReelsConfig,
+}
+
+/// Settings for the Reels page (Clip Builder and Beat Markers).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReelsConfig {
+    /// ffmpeg program: a full path, or "ffmpeg" to look it up in PATH.
+    pub ffmpeg: String,
+    /// A rise of the bass energy of at least this many dB is a cut point.
+    pub marker_db: f64,
+    /// A rise of at least this many dB counts as "strong" (a drop).
+    pub strong_db: f64,
+}
+
+impl Default for ReelsConfig {
+    fn default() -> Self {
+        Self {
+            ffmpeg: "ffmpeg".to_string(),
+            marker_db: 6.0,
+            strong_db: 12.0,
+        }
+    }
 }
 
 /// Defaults for the Tracklist page.
