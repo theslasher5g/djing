@@ -114,6 +114,11 @@ fn discover_home(env: Option<PathBuf>, cwd: Option<PathBuf>, exe: Option<PathBuf
             }
         }
     }
+    // Portable use (unzipped release): kovar.exe and dj.exe share a dj.db next to them,
+    // wherever they are started from.
+    if let Some(exe_dir) = exe.as_deref().and_then(Path::parent) {
+        return exe_dir.to_path_buf();
+    }
     cwd.unwrap_or_else(|| PathBuf::from("."))
 }
 
@@ -157,7 +162,7 @@ mod tests {
     }
 
     #[test]
-    fn fallback_is_current_folder() {
+    fn fallback_is_the_program_folder() {
         let cwd = tempfile::tempdir().unwrap();
         let exe_dir = tempfile::tempdir().unwrap();
         let d = discover_home(
@@ -165,6 +170,8 @@ mod tests {
             Some(cwd.path().to_path_buf()),
             Some(exe_dir.path().join("kovar.exe")),
         );
+        assert_eq!(d, exe_dir.path());
+        let d = discover_home(None, Some(cwd.path().to_path_buf()), None);
         assert_eq!(d, cwd.path());
     }
 }

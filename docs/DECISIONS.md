@@ -26,7 +26,8 @@ Decisions made while building, with the reason. Newest phase at the bottom of ea
   (folder `crates/core`). CLI package `dj-cli` with binary `dj`, app package `kovar-app` with binary `kovar`.
 - **Where `dj.db` lives.** CLI and app share one database. Order: `KOVAR_HOME` env var; current folder if it
   holds `dj.db`; the nearest folder above the program that holds `dj.db` or the workspace `Cargo.toml` (so a
-  double-clicked `target\release\kovar.exe` uses the project folder); otherwise the current folder.
+  double-clicked `target\release\kovar.exe` uses the project folder); otherwise the folder of the program, so
+  the unzipped release keeps one `dj.db` next to `kovar.exe` and `dj.exe` wherever they are started from.
   `dj --db <file>` overrides it. `dj.toml` sits next to `dj.db`.
 - **The export is not copied.** Import stores the absolute path of the XML in `dj.db` and reads it again on each
   start (20,000 tracks take about 0.2 s in a release build). Re-exporting to the same path and clicking

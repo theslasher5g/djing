@@ -3,7 +3,13 @@
 A local toolbox for DJs who use rekordbox: a desktop app (`kovar.exe`) and a command-line tool (`dj.exe`).
 It runs fully offline: no network access, no web server, and it only reads rekordbox exports, never changes them.
 
-## Quick start (Windows 11)
+## Download (Windows 11)
+
+Get `kovar-toolbox-<version>-windows-x64.zip` from the GitHub *Releases* page, unzip it into a folder you own
+(for example `Documents\KOVAR`) and double-click `kovar.exe`. Your data (`dj.db`, `dj.toml`) is kept in that
+folder. Windows SmartScreen may warn because the program is not signed: *More info > Run anyway*.
+
+## Quick start from source (Windows 11)
 
 1. Install Rust from <https://rustup.rs> (accept the Visual Studio C++ Build Tools it asks for).
 2. Build: `cargo build --release` in this folder.
